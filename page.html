@@ -40,7 +40,12 @@ summary{cursor:pointer;color:#edc17a}
 #results details small{color:#9caec7}
 .controls{align-items:center}
 .controls label{margin:0}
-#batch{width:85px}
+#batch,#skill{width:85px}
+#results .learn{background:#0c1624;padding:10px 12px;margin:10px 0;border-radius:8px;border-left:2px solid #d2a960;font-size:14px}
+#results .learn p{margin:4px 0;color:#d3deec}
+#results .learn small{display:block;font-size:13px}
+#results a{color:#edc17a}
+
 #nextResults{margin-top:18px}
 .usage{font-size:13px;padding:4px 9px;margin:6px 6px 0 0;color:#efcc94}
 @media(max-width:760px){#paths{grid-template-columns:repeat(2,minmax(0,1fr))}#paths button{padding:9px}nav{gap:3px}}
@@ -66,6 +71,8 @@ summary{cursor:pointer;color:#edc17a}
 <select id="profession" aria-label="專業"></select>
 <input type="search" id="query" placeholder="物品、材料、任務或 ID" aria-label="查詢分析">
 <select id="order" aria-label="分析排序"><option value="profit">淨利優先</option><option value="roi">報酬率優先</option><option value="cost">低本金優先</option></select>
+<label id="skillLabel">目前技能 <input type="number" min="1" max="999" id="skill" placeholder="不限"></label>
+<select id="routeType" aria-label="學習來源"><option value="">全部取得方式</option><option value="trainer">專業訓練師</option><option value="starter">自動學會</option><option value="recipes">使用圖樣／配方</option><option value="vendor">商人</option><option value="drop">掉落</option><option value="quest">任務</option><option value="unknown">資料待核對</option></select>
 <label id="batchLabel">製作 <input id="batch" type="number" value="1" min="1" max="999"> 次</label>
 <label id="positiveLabel"><input type="checkbox" id="positive"> 只看候選</label></div>
 <p id="method"></p><div id="results"></div><button id="nextResults">再看 12 筆</button>
@@ -200,6 +207,14 @@ $('erase').onclick=()=>{if(confirm('確定清除已儲存的插件報價？'))sy
 $('unknown').onchange=$('filter').oninput=()=>{limit=30;draw(false)}
 $('more').onclick=()=>{limit+=30;draw(false)}
 updateAnalysis();showDeals()
+function openRecipe(){
+ const id=location.hash.match(/^#recipe=(\d+)$/)?.[1]
+ if(!id)return
+ const recipe=market.recipes[id]
+ if(recipe)goAnalysis('craft',false,recipe[2])
+}
+window.addEventListener('hashchange',openRecipe)
+openRecipe()
 sync('GET')
 if(!offline)setInterval(async()=>{try{const res=await fetch('./market.json');if(res.ok){Object.assign(market,await res.json());draw()}}catch{}},60000)
 </script></html>

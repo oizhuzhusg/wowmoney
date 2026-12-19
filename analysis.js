@@ -38,6 +38,44 @@ function fillOrder(row,units){
  }
  return null
 }
+const factionNames={59:'瑟銀兄弟會',270:'贊達拉部族',529:'銀色黎明',576:'木喉要塞',609:'塞納里奧議會',749:'海達希亞水元素',2740:'祈倫托',2758:'夜爪德魯伊',2787:'陶土議會'}
+const standingNames=['','仇恨','敵對','不友好','中立','友好','尊敬','崇敬','崇拜']
+function recipeGuide(m,key,id){
+ const source=m.learning?.[key]
+ if(!source||source.out!==id)return {kind:'unknown',method:'取得方式待核對',route:[]}
+ const {kind,pattern}=source
+ const method=pattern?m.names[pattern]?.[0]||'使用配方物品 #'+pattern:
+  ({trainer:'專業訓練師',starter:'學習專業時自動學會',quest:'完成任務',special:'特殊教學'})[kind]
+ return {...source,method,route:source.route||[]}
+}
+function matchesRoute(g,filter){
+ if(!filter||g.kind===filter)return true
+ if(filter==='unknown')return !g.skill||g.variant||(g.pattern&&!g.route.length)
+ const tag={vendor:'商人',drop:'掉落',quest:'任務'}[filter]
+ return tag&&g.route.some(line=>line.includes(tag))
+}
+function renderGuide(node,x,add){
+ const g=x.guide
+ const panel=add(node,'div','','learn')
+ add(panel,'strong',x.group+' '+(g.skill||'等級待核對')+' · '+g.method)
+ if(g.pattern){
+   const price=book[g.pattern]?.p
+   add(panel,'small','圖樣物品 #'+g.pattern+(price?' · 拍賣最低 '+cash(price):''))
+ }
+ if(g.fee!=null)add(panel,'small','訓練費參考 '+cash(g.fee))
+ for(const line of g.route)add(panel,'p',line)
+ if(g.pattern&&!g.route.length)add(panel,'p','取得地點待核對，請先確認圖樣能否交易。')
+ if(g.rep){
+   const [faction,level]=g.rep
+   add(panel,'small','聲望 · '+(factionNames[faction]||'#'+faction)+' '+(standingNames[level]||'等級待核對'))
+ }
+ if(g.variant)add(panel,'small','版本差異 · 材料表不同，技能和來源僅供參考')
+ if(g.pattern===279307)add(panel,'small','10 人團隊副本 · 製作需縫紉機')
+ const link=add(panel,'a','配方連結')
+ link.href='#recipe='+x.key
+ link.onclick=()=>{if(location.hash===link.hash)openRecipe()}
+}
+
 function evaluate(m,book,batch){
  const craft=[],green=[],task=[],risk=[],uses={}
  const register=(id,kind)=>{const x=uses[id]??={craft:0,task:0};x[kind]++}
@@ -53,7 +91,7 @@ function evaluate(m,book,batch){
    const value=row?Math.floor(unit*amount*batch*.95):null
    const profit=cost!=null&&value!=null?value-cost:null
    const suspect=!!row?.risk||parts.some(x=>book[x.id]?.risk)
-   craft.push({key,group,id,name,parts,cost,value,profit,n:amount*batch,suspect,unit,thin,good:profit>0&&!suspect&&!thin})
+   craft.push({guide:recipeGuide(m,key,id),key,group,id,name,parts,cost,value,profit,n:amount*batch,suspect,unit,thin,good:profit>0&&!suspect&&!thin})
  }
  for(const [id,values] of Object.entries(m.de)){
    const row=book[id]
@@ -88,7 +126,7 @@ function evaluate(m,book,batch){
 }
 const labels={craft:'專業製作',green:'綠裝分解',task:'任務需求',risk:'異常低價'}
 const tips={
- craft:'按逐檔報價買足材料，成品以最低掛單和歷史日低中位價的較低者估售，扣 5% 手續費。僅計固定產量，未計商店替代價格、技能、冷卻與綁定。缺報價或數量不足時不計淨利。',
+ craft:'按逐檔報價買足材料，成品以最低掛單和歷史日低中位價的較低者估售，扣 5% 手續費。僅計固定產量，技能篩選只看已核對門檻，不代表已學會。未計商店替代價格、訓練費、圖樣費、冷卻與綁定。缺報價或數量不足時不計淨利。',
  green:'按經典版 cMaNGOS 機率試算單件分解，非永恆實測。材料取最低掛單和歷史日低中位價的較低者估售，扣 5% 費用。期望值高於買入及賣店才列為候選。購買前請確認裝備可分解。',
  task:'聯盟任務範例，非完整任務庫。單價低於前 14 天每日低價中位數至少 15%，且買足該材料後按中位價轉售仍有淨利才列為候選。任務需求不保證有人購買。',
  risk:'前 5 檔內，低價部分不超過總量 5%，且價格不超過下一檔的 60%。這些可能是誘單或零星急售，已排除於首頁推薦。'
@@ -101,6 +139,7 @@ function goAnalysis(kind,positive=false,query=''){
  $('positive').checked=positive
  $('category').value=kind
  $('profession').value=''
+ $('skill').value=$('routeType').value=''
  resultLimit=12
  switchTab('research')
  renderAnalysis()
@@ -124,7 +163,7 @@ function updateAnalysis(){
    note.textContent=kind==='risk'?rows.length+' 筆待核對':good.length?good.length+' 筆候選 · '+(good[0].name||titleOf(good[0].id)):kind==='task'?market.quests.length+' 個任務 · 查看材料':'暫無候選 · 查看試算'
    b.dataset.kind=kind
    b.append(line,note)
-   b.onclick=()=>goAnalysis(kind,!!good.length&&kind!=='task')
+   b.onclick=()=>goAnalysis(kind,kind==='green'&&!!good.length)
    box.append(b)
  }
  if(!$('research').hidden)renderAnalysis()
@@ -132,7 +171,7 @@ function updateAnalysis(){
 function renderAnalysis(){
  const kind=category
  $('category').value=kind
- $('batchLabel').hidden=$('profession').hidden=kind!=='craft'
+ $('skillLabel').hidden=$('routeType').hidden=$('batchLabel').hidden=$('profession').hidden=kind!=='craft'
  $('positiveLabel').hidden=kind==='risk'
  $('method').textContent=tips[kind]
  const query=$('query').value.trim().toLowerCase()
@@ -140,7 +179,12 @@ function renderAnalysis(){
  const rows=analysis[kind].filter(x=>{
    if(kind!=='risk'&&$('positive').checked&&!x.good)return false
    if(kind==='craft'&&group&&x.group!==group)return false
-   const tokens=[x.id,x.key,x.group,x.name,titleOf(x.id),x.quest,...(x.parts||[]).flatMap(p=>[p.id,p.label,titleOf(p.id)])]
+   if(kind==='craft'){
+     const skill=+$('skill').value
+     if(skill>0&&(!x.guide.skill||x.guide.skill>skill||x.guide.variant))return false
+     if(!matchesRoute(x.guide,$('routeType').value))return false
+   }
+   const tokens=[x.guide?.pattern,x.guide?.method,...(x.guide?.route||[]),x.id,x.key,x.group,x.name,titleOf(x.id),x.quest,...(x.parts||[]).flatMap(p=>[p.id,p.label,titleOf(p.id)])]
    return tokens.some(v=>v!=null&&(/^\d+$/.test(query)?String(v)===query:String(v).toLowerCase().includes(query)))
  })
  const sort=$('order').value
@@ -164,6 +208,7 @@ function renderAnalysis(){
    const title=x.name||titleOf(x.id)
    add(node,'small',x.group+' · '+(x.suspect||kind==='risk'?'異常待確認':x.good?'候選':x.profit==null?'資料不足':'僅試算'))
    add(node,'h2',title)
+   if(kind==='craft')renderGuide(node,x,add)
    if(kind==='task')add(node,'p',x.quest+' · 需要 '+x.n+' 件')
    if(kind==='green')add(node,'p','物品等級 '+x.level+' · 經典機率估算')
    if(x.thin)add(node,'small',' · 估售僅一件掛單且歷史不足')
@@ -211,6 +256,6 @@ function renderAnalysis(){
  $('nextResults').hidden=rows.length<=resultLimit
 }
 $('category').onchange=()=>goAnalysis($('category').value)
-for(const id of ['query','positive','profession','order'])$(id).oninput=()=>{resultLimit=12;renderAnalysis()}
+for(const id of ['query','positive','profession','order','skill','routeType'])$(id).oninput=()=>{resultLimit=12;renderAnalysis()}
 $('batch').onchange=()=>{$('batch').value=Math.floor(Math.min(999,Math.max(1,+$('batch').value||1)));updateAnalysis()}
 $('nextResults').onclick=()=>{resultLimit+=12;renderAnalysis()}

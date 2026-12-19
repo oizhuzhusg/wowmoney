@@ -21,6 +21,21 @@ QUESTS=[
  [4781,'魔化金線血袍','術士',[[3577,1]]],
 ]
 
+def learning():
+    rows=json.loads((CACHE.parent/'learning.json').read_text())
+    # Manually checked mining products. Keep these separate from the Ledger index.
+    for key,out,skill in [(1599,2842,75),(1600,2841,65),(1846,3577,155),(1847,3575,125),
+                          (1848,3576,65),(2037,3859,165),(5386,6037,230),(5387,3860,175),
+                          (8796,12359,250),(58875,251291,300),(59104,249726,275)]:
+        rows[str(key)]=dict(kind='trainer',skill=skill,out=out)
+    rows['3324']=dict(kind='starter',skill=1,out=2840)
+    rows['8016']=dict(kind='quest',skill=230,out=11371,route=['黑石深淵 · 鬼魂之杯（任務 #4083）'])
+    rows['57016']=dict(kind='recipes',skill=300,out=279948,pattern=273097)
+    rows['57040']=dict(kind='recipes',skill=300,out=279952,pattern=273122)
+    rows['52643']=dict(kind='trainer',skill=20,out=279960,route=['可向採礦訓練師查詢，另有任務取得途徑'])
+    rows['12382']=dict(kind='special',skill=310,out=17771,route=['黑翼之巢 · 向大元素師克里希克斯學習，請確認永恆版條件'])
+    return rows
+
 def inputs(names):
     de=CACHE/'de.json'
     outputs={}
@@ -34,4 +49,4 @@ def inputs(names):
             if table:outputs[k]=data['loot'][str(table)]
     recipes=CACHE/'recipes.json'
     rows=json.loads(recipes.read_text()) if recipes.exists() else {}
-    return dict(quests=QUESTS,de=outputs,recipes={k:v for k,v in rows.items() if v})
+    return dict(learning=learning(),quests=QUESTS,de=outputs,recipes={k:v for k,v in rows.items() if v})

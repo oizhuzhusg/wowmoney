@@ -20,3 +20,11 @@
 4. 啟動網站後，到首頁查看四個分析入口，並執行 QA。個人插件資料可補充最新掛單及每日低價。任務清單在 opportunities.py，依暴雪永恆版 zh_TW quest/{id} 核對，僅列聯盟可用的部分交付任務。多項需求按單個材料算，任務不保證物品暢銷。
 
 analysis.js 只採用較新的逐檔價格。參考 [DungeonsForever](https://github.com/ayuanbro/DungeonsForever) 的少量低價判斷，在前五檔查找數量占比不超過 5% 且價格至多為後一檔 60% 的斷層。符合時列入異常區，避免將關聯交易直接列為候選。若成品或分解材料只有一件掛單且歷史不足，也只顯示試算。未計入技能、綁定、冷卻、商店折扣、流標押金和成交率。
+
+## 配方取得與技能等級
+
+製作卡顯示技能門檻、教學圖樣、訓練師、商人、掉落、聲望或任務線索。部分 NPC 和地名沿用英文。以 #recipe=58889 開啟蠻皮護甲片。技能篩選排除未知等級和材料版本不同的條目。此篩選不檢查角色的專精、聲望或已學配方。
+
+learning.json 由 learn.py 將 [ForeverAuctionatorLedger](https://github.com/ttik3r/ForeverAuctionatorLedger/tree/943e8989d4bb11d135d51cad98846ad879d2b2fe) 的 RecipeSources 資料整理成繁中取得提示。以專業、產出品、件數及材料組合比對暴雪台服配方，過濾部落限定商人，只對唯一匹配列出來源。材料表不同但同一成品只有一筆對應的提示標記 variant。部分採礦條目及深穴掉落為人工查核補充。可在 recipes.py 完成後執行 python3 learn.py /path/to/ForeverAuctionatorLedger.zip 重建索引。網站的藍圖連結為暴雪配方 ID，不等於教學物品或法術 ID。
+
+來源包含 Blizzard WoW Forever 1.60.1.71309 客戶端資料、wow-classic-items、pfQuest、[Efficient Games](https://efficient.games) 和 [Polestar](https://github.com/fitzforge/polestar) 的玩家觀察紀錄。後兩者為 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，本站對欄位進行篩選、比對及翻譯。完整出處及授權見 notices/。
