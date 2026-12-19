@@ -1,4 +1,21 @@
-function findDeals(market,book,budget,rank){
+// Stock declines are an observable signal, not completed auctions.
+function demandFor(m,id,uses){
+ const [name,cls]=m.names[id]
+ const [units,declines,intervals]=m.activity?.[id]||[0,0,0]
+ const material=cls===7||!!uses[id]?.craft
+ const consumable=[0,6].includes(cls)
+ const special=cls===9||/^(工匠令狀|遭攔截的木箱|圖樣：|圖紙：|設計圖：|配方：|結構圖：|公式：)/.test(name)
+ const repeat=!special&&(material||consumable)
+ const type=special?'圖樣或特殊物品':consumable?'消耗品':material?'製作材料':'其他物品'
+ return {units,declines,intervals,type,repeat}
+}
+function byDemand(a,b){
+ return Number(b.demand.repeat)-Number(a.demand.repeat)
+   || b.demand.units-a.demand.units
+   || b.demand.declines-a.demand.declines
+   || b.profit-a.profit
+}
+function findDeals(market,book,budget,rank,uses={}){
  const result=[]
  for(const row of Object.values(book)){
    const {id,levels,p,n,ref,matched,risk}=row
@@ -10,8 +27,9 @@ function findDeals(market,book,budget,rank){
    const target=Math.floor(Math.min(q-1,ref??Infinity))
    const profit=Math.floor(target*n*95/100)-cost
    if(profit<100||profit>cost*1.2)continue
-   result.push({...row,q,cost,profit,roi:profit/cost*100,target,confirmed:!!(matched&&ref)})
+   result.push({...row,demand:demandFor(market,id,uses),q,cost,profit,roi:profit/cost*100,target,confirmed:!!(matched&&ref)})
  }
+ if(rank==='demand')return result.sort(byDemand)
  return result.sort((a,b)=>rank==='cost'?a.cost-b.cost:b[rank]-a[rank])
 }
 function coins(v){
@@ -24,7 +42,8 @@ function titleOf(id){
 }
 let visible=6
 function showDeals(){
- const all=findDeals(market,book,+$('budget').value,$('rank').value)
+ const all=findDeals(market,book,+$('budget').value,$('rank').value,analysis.uses)
+   .filter(x=>!$('repeat').checked||x.demand.repeat)
  const verified=all.filter(x=>x.confirmed)
  const strict=$('mode').value==='strict'||($('mode').value==='auto'&&verified.length>0)
  const list=strict?verified:all
@@ -39,6 +58,8 @@ function showDeals(){
    }
    add(card,'small',x.source+' · '+tw(x.t))
    add(card,'h2',titleOf(x.id))
+   const d=x.demand
+   add(card,'div',d.type+' · '+(d.intervals?(d.units?'在售量累減 '+d.units+' 件':'未觀察到在售量下降'):'快照不足'), 'demand')
    const use=analysis.uses[x.id]
    if(use?.task)add(card,'button',use.task+' 個任務需要','usage').onclick=()=>goAnalysis('task',false,x.id)
    if(use?.craft)add(card,'button',use.craft+' 個配方使用','usage').onclick=()=>goAnalysis('craft',false,x.id)
@@ -57,6 +78,8 @@ function showDeals(){
    more.dataset.id=x.id;more.open=expanded.has(x.id)
    add(more,'summary','查看掛單及歷史價')
    x.levels.slice(0,4).forEach(([p,n],i)=>pair(more,'第 '+(i+1)+' 檔',coins(p)+' × '+n))
+   pair(more,'近 24 小時可比區間',d.intervals+' 段 · 下降 '+d.declines+' 段')
+   add(more,'p','累減只加總各段在售量的降幅，撤單與到期也會造成下降，補貨則可能掩蓋成交。')
    pair(more,'日低中位價',x.ref?coins(x.ref)+' · '+x.samples+' 天':'不足 3 天')
    add(more,'p',x.matched?'Auctionator 同日最低報價一致。':'缺同日相符的 Auctionator 報價。')
    add(more,'button','查看行情  #'+x.id).onclick=()=>{
@@ -64,7 +87,7 @@ function showDeals(){
    }
    target.append(card)
  }
- if(!list.length)target.textContent='暫無符合條件的機會。可提高預算或選擇全部價差。'
+ if(!list.length)target.textContent='暫無符合條件的機會。可提高預算、取消品類限制或選擇全部價差。'
  $('expand').hidden=list.length<=visible
 }
 function switchTab(id){
@@ -75,5 +98,5 @@ function switchTab(id){
  window.scrollTo(0,0)
 }
 for(const id of ['home','research','compare','upload'])$('go-'+id).onclick=()=>{switchTab(id);if(id==='research')renderAnalysis()}
-for(const id of ['rank','budget','mode'])$(id).onchange=()=>{visible=6;showDeals()}
+for(const id of ['rank','budget','mode','repeat'])$(id).onchange=()=>{visible=6;showDeals()}
 $('expand').onclick=()=>{visible+=6;showDeals()}

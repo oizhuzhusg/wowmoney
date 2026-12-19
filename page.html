@@ -49,6 +49,7 @@ summary{cursor:pointer;color:#edc17a}
 #nextResults{margin-top:18px}
 .usage{font-size:13px;padding:4px 9px;margin:6px 6px 0 0;color:#efcc94}
 @media(max-width:760px){#paths{grid-template-columns:repeat(2,minmax(0,1fr))}#paths button{padding:9px}nav{gap:3px}}
+.demand{color:#91dfcc;font-size:14px;margin-top:4px}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟</span></header>
 <nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-compare">行情比價</button><button id="go-upload">匯入掃描</button></nav>
@@ -57,12 +58,13 @@ summary{cursor:pointer;color:#edc17a}
 <div id="paths"></div>
 <div class="controls">
 <select id="budget" aria-label="每筆本金"><option value="100000">價差 10 金內</option><option value="10000">1 金內</option><option value="50000">5 金內</option><option value="0">不限本金</option></select>
-<select id="rank" aria-label="排序"><option value="profit">淨利最高</option><option value="roi">報酬率最高</option><option value="cost">本金最低</option></select>
+<select id="rank" aria-label="排序"><option value="demand">常用消耗優先</option><option value="profit">淨利最高</option><option value="roi">報酬率最高</option><option value="cost">本金最低</option></select>
 <select id="mode" aria-label="篩選"><option value="auto">優先交叉比價</option><option value="strict">只看交叉比價</option><option value="all">全部價差</option></select>
+<label><input id="repeat" type="checkbox"> 只看消耗品與材料</label>
 </div>
-<p>已排除疑似誘單。先確認首檔仍在。估算假設買完首檔並全部售出，已扣 5% 手續費，未計流標押金。</p>
+<p>近 24 小時在售量累減含撤單與到期，無法代表實際銷量。已排除疑似誘單。先確認首檔仍在。估算假設買完首檔並全部售出，已扣 5% 手續費，未計流標押金。</p>
 <div id="ideas"></div><button id="expand">再看 6 筆 ↓</button>
-<details><summary>如何篩選撿漏機會？</summary><p>非武器與護甲，次檔至少貴 15%，第三檔與次檔價差不超過 15%，後兩檔總量至少等於首檔。轉售參考取次檔減 1 銅與過去 14 天每日低價中位數的較低者。歷史不足 3 天時只用次檔。最低淨利 1 銀，報酬率上限 120%。交叉比價另需同日 Auctionator 報價一致與至少 3 天歷史。掛單不代表成交。</p></details>
+<details><summary>如何篩選撿漏機會？</summary><p>常用消耗優先將消耗品、彈藥及製作原料排在圖樣、令狀等物品前面。同組先比近 24 小時在售量累減件數，再比下降次數及預估淨利。只比較同類官方快照中都有報價、間隔不超過 2 小時的相鄰時段。</p><p>非武器與護甲，次檔至少貴 15%，第三檔與次檔價差不超過 15%，後兩檔總量至少等於首檔。轉售參考取次檔減 1 銅與過去 14 天每日低價中位數的較低者。歷史不足 3 天時只用次檔。最低淨利 1 銀，報酬率上限 120%。交叉比價另需同日 Auctionator 報價一致與至少 3 天歷史。掛單不代表成交。</p></details>
 </main>
 <main id="research" hidden>
 <header><h1>賺金分析</h1><span id="stats"></span></header>

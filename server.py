@@ -1,5 +1,6 @@
 from datetime import date,datetime,timezone,timedelta
 from snapshot import summary
+from activity import inventory_activity
 from opportunities import inputs
 import hashlib,json,sqlite3,time,re,os,threading,sys
 from pathlib import Path
@@ -20,7 +21,7 @@ def market(offline=False):
         names=slots/'names.json'
         catalog=json.loads(names.read_text()) if names.exists() else {}
         seed={} if offline else summary(slots)
-        return dict(stamps=[x[0] for x in stamps],prices=prices,depth=depth,names=catalog,seed=seed,**inputs(catalog))
+        return dict(stamps=[x[0] for x in stamps],prices=prices,depth=depth,activity=inventory_activity(c),names=catalog,seed=seed,**inputs(catalog))
 
 def check(ok):
     if not ok:raise ValueError()
