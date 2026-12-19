@@ -1,4 +1,5 @@
 from datetime import date,datetime,timezone,timedelta
+from snapshot import summary
 import hashlib,json,sqlite3,time,re,os,threading,sys
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -8,12 +9,17 @@ slots=ROOT/'cache'
 slots.mkdir(exist_ok=True,mode=0o700)
 lock=threading.Lock()
 
-def market():
+def market(offline=False):
     with sqlite3.connect(db) as c:
         stamps=c.execute('select modified from checks order by checked desc limit 2').fetchall()
         data=c.execute('''select item,min(lowest_copper),sum(quantity) from prices
         join (select kind,max(checked) checked from prices group by kind) using(kind,checked) group by item''')
-        return dict(stamps=[x[0] for x in stamps],prices={i:[p,q] for i,p,q in data})
+        prices={i:[p,q] for i,p,q in data}
+        depth={i:json.loads(v) for i,v in c.execute('select id,levels from depth')}
+        names=slots/'names.json'
+        catalog=json.loads(names.read_text()) if names.exists() else {}
+        seed={} if offline else summary(slots)
+        return dict(stamps=[x[0] for x in stamps],prices=prices,depth=depth,names=catalog,seed=seed)
 
 def check(ok):
     if not ok:raise ValueError()
@@ -23,8 +29,13 @@ def validate(obj):
     for source,items in obj.items():
         check(type(items)==dict and 0<len(items)<=50000)
         for k,row in items.items():
-            check(re.fullmatch('[1-9][0-9]{0,8}',k) and type(row)==list and len(row)==3)
-            t,p,levels=row
+            check(re.fullmatch('[1-9][0-9]{0,8}',k) and type(row)==list and (len(row)==3 or source=="AU" and len(row)==4))
+            t,p,levels=row[:3]
+            if len(row)==4:
+                history=row[3]
+                check(type(history)==dict and len(history)<=16)
+                for day,low in history.items():
+                    check(re.fullmatch('[0-9]{1,5}',day) and type(low) in (int,float) and 0<low<1e13)
             if source=='AU' and type(t)==str:
                 check(re.fullmatch(r'\d{4}-\d{2}-\d{2}',t) and date(2020,1,1)<=date.fromisoformat(t)<=datetime.now(timezone(timedelta(hours=8))).date())
             else:
@@ -39,7 +50,7 @@ def validate(obj):
                 last=a
 
 def page(offline=False):
-    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market())+';').replace('/*IMPORT*/',(ROOT/'import.js').read_text())
+    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market(offline),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+';').replace('/*DEALS*/',(ROOT/'deals.js').read_text()).replace('/*IMPORT*/',(ROOT/'import.js').read_text())
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,data,mime='application/json'):

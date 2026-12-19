@@ -97,8 +97,21 @@ def sample(previous):
             "unchanged" if previous[label] == digest else "changed")
         print(datetime.now(timezone.utc).isoformat(), label, len(rows), stamp, status, flush=True)
         previous[label] = digest
+    book={}
+    for row in data["auctions"]+goods:
+        qty=row.get("quantity",1)
+        if qty<=0:continue
+        price=row.get("unit_price") or (row.get("buyout") or 0)/qty
+        if price<=0:continue
+        levels=book.setdefault(row["item"]["id"],{})
+        levels[price]=levels.get(price,0)+qty
+    db.execute("CREATE TABLE IF NOT EXISTS depth (id INTEGER PRIMARY KEY, levels TEXT)")
+    db.execute("DELETE FROM depth")
+    db.executemany("INSERT INTO depth VALUES (?,?)",((k,json.dumps(sorted(v.items())[:6])) for k,v in book.items()))
     db.commit()
     db.close()
+    import catalog
+    catalog.update(book,{"Authorization":"Bearer "+auth["access_token"]})
 
 
 if __name__ == "__main__":
@@ -114,7 +127,8 @@ if __name__ == "__main__":
         try:
             sample(previous)
         except RuntimeError as error:
-            raise SystemExit(str(error))
+            if not watch:raise SystemExit(str(error))
+            print(error,flush=True)
         if not watch:
             break
         time.sleep(max(0, 900 - (time.monotonic() - start)))

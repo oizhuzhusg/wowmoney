@@ -138,6 +138,15 @@ function parseScan(db,official={}){
      if(day<=Math.floor((Date.now()/1000-1577808000)/86400))
        rows[k]=[new Date(Date.UTC(2020,0,1+day)).toISOString().slice(0,10),item.m,[]]
    }
+   if(rows[k]){
+     const daily={}
+     const today=Math.floor((Date.now()/1000-1577808000)/86400)
+     for(let d=today-14;d<=today;d++){
+       const low=item.l?.[d]??item.h?.[d]
+       if(valid(low))daily[d]=low
+     }
+     rows[k].push(daily)
+   }
  }
  ensure(Object.keys(rows).length,'找不到帶日期的 Auctionator 最低價')
  return ['AU',rows]
