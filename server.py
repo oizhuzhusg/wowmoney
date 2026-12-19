@@ -11,24 +11,41 @@ slots=ROOT/'cache'
 slots.mkdir(exist_ok=True,mode=0o700)
 lock=threading.Lock()
 
-def market(offline=False):
+def house(db):
+    if not db.exists():
+        return dict(stamps=[],prices={},depth={},activity={},history=[])
+
     with sqlite3.connect(db) as c:
         stamps=c.execute('select modified from checks order by checked desc limit 2').fetchall()
         data=c.execute('''select item,min(lowest_copper),sum(quantity) from prices
         join (select kind,max(checked) checked from prices group by kind) using(kind,checked) group by item''')
         prices={i:[p,q] for i,p,q in data}
         depth={i:json.loads(v) for i,v in c.execute('select id,levels from depth')}
-        names=slots/'names.json'
-        catalog=json.loads(names.read_text()) if names.exists() else {}
-        seed={} if offline else summary(slots)
-        return dict(stamps=[x[0] for x in stamps],prices=prices,depth=depth,activity=inventory_activity(c),names=catalog,seed=seed,**inputs(catalog))
+        history={}
+        since=(datetime.now(timezone.utc)-timedelta(days=1)).isoformat()
+        for stamp,item,low in c.execute("""
+            SELECT COALESCE(modified,checked),item,min(lowest_copper)
+            FROM prices JOIN checks USING(checked,kind)
+            WHERE checked>=? GROUP BY checked,kind,item ORDER BY checked DESC
+        """,(since,)):
+            history.setdefault(stamp,{})[item]=low
+        return dict(stamps=[x[0] for x in stamps],prices=prices,depth=depth,
+                    activity=inventory_activity(c),history=list(history.items())[:48])
+
+def market(offline=False):
+    names=slots/'names.json'
+    catalog=json.loads(names.read_text()) if names.exists() else {}
+    seed={} if offline else summary(slots)
+    return dict(**house(db),neutral=house(db.with_name('tw-normal-blackwater.sqlite')),
+                names=catalog,seed=seed,**inputs(catalog))
 
 def check(ok):
     if not ok:raise ValueError()
 
 def validate(obj):
-    check(type(obj)==dict and obj and set(obj)<={'DF','AU'})
+    check(type(obj)==dict and obj and set(obj)<={'DF','AU','NDF','NAU'})
     for source,items in obj.items():
+        source=source.removeprefix("N")
         check(type(items)==dict and 0<len(items)<=50000)
         for k,row in items.items():
             check(re.fullmatch('[1-9][0-9]{0,8}',k) and type(row)==list and (len(row)==3 or source=="AU" and len(row)==4))
@@ -52,7 +69,7 @@ def validate(obj):
                 last=a
 
 def page(offline=False):
-    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market(offline),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+';').replace('/*ANALYSIS*/',(ROOT/'analysis.js').read_text()).replace('/*DEALS*/',(ROOT/'deals.js').read_text()).replace('/*IMPORT*/',(ROOT/'import.js').read_text())
+    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market(offline),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+';').replace('/*ANALYSIS*/',(ROOT/'analysis.js').read_text()).replace('/*DEALS*/',(ROOT/'deals.js').read_text()).replace('/*CROSS*/',(ROOT/'cross.js').read_text()).replace('/*IMPORT*/',(ROOT/'import.js').read_text())
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,data,mime='application/json'):

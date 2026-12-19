@@ -8,7 +8,7 @@ function quoteBook(m,saved){
    const levels=local?scan[2]:m.depth[id]
    if(!levels?.length)continue
    const t=local?scan[0]*1000:stamp
-   const source=local?(saved.DF?'副本手冊':'副本手冊 · 區域碼 2 待核對'):'暴雪官方'
+   const source=local?(saved.DF?'副本手冊':'副本手冊 · 初始掃描'):'暴雪官方'
    const day=Math.floor((t/1000-1577808000)/86400)
    const quote=au[id],daily=quote?.[3]||{},lows=[]
    for(let i=day-14;i<day;i++)if(daily[i]>0)lows.push(daily[i])

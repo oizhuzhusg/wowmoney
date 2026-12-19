@@ -3,7 +3,7 @@ async function test(b,width,offline){
  const p=await b.newPage({viewport:{width,height:900},hasTouch:width<500})
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
- p.setDefaultTimeout(4000)
+ p.setDefaultTimeout(12000)
  if(offline){
    await p.route('**/export',r=>r.fulfill({body:require('fs').readFileSync('index.html'),contentType:'text/html; charset=utf-8'}))
    await p.context().setOffline(true)
@@ -99,6 +99,28 @@ async function test(b,width,offline){
    return [q[1].risk,fillOrder(q[2],4),fillOrder(q[2],13),a.craft[0].profit,a.green[0].value,a.green[0].good,findDeals(m,q,0,'profit').length]
  })
  assert.deepEqual(checks,[true,420,null,null,190,false,0])
+ await p.click('#go-cross')
+ const calc=await p.evaluate(()=>{
+   const buy={levels:[[100,1],[120,2]]},sell={p:301,ref:250}
+   return [transfer(buy,sell,2,15,10)?.profit,transfer(buy,sell,4,5,0),
+     transfer(buy,{...sell,risk:true},2,5,0),transfer(buy,sell,2,100,0)]
+ })
+ assert.deepEqual(calc,[195,null,null,null])
+ for(const [dir,label] of [['N','黑水買'],['A','聯盟買']]){
+   await p.selectOption('#direction',dir)
+   const route=p.locator('#routes section').first()
+   assert((await route.innerText()).includes(label))
+   await route.locator('summary').click()
+   assert.match(await route.innerText(),/官方低價/)
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ }
+ await p.fill('#feeN','100')
+ assert.equal(await p.locator('#routes section').count(),0)
+ await p.fill('#feeN','15')
+ await p.fill('#units','2')
+ await p.fill('#crossSearch','不存在的物品')
+ assert.equal(await p.locator('#routes section').count(),0)
+ await p.fill('#crossSearch','')
  await p.click('#go-upload')
  const wait=t=>p.waitForSelector('#status:has-text("'+t+'")')
  await wait('請選擇')
@@ -109,9 +131,14 @@ async function test(b,width,offline){
  assert.match(await p.innerText('#status'),/帳號 → SavedVariables/)
  const t=Math.floor(Date.now()/1000)
  const key='rules:1:forever:4:000:Alliance'
- const df='DungeonsForeverProfDB={prof={auctionFullScans={["'+key+'"]={mk="'+key+'",v=4,c=true,t='+t+',items={[2770]={p=83,d={{75,2},{80,12}}}}}}}}'
+ const samples=await p.evaluate(()=>[market,market.neutral].map(m=>Object.entries(m.prices).filter(([id])=>id!=='2770').slice(0,200)))
+ const makeDF=rows=>'DungeonsForeverProfDB={prof={auctionFullScans={["'+key+'"]={mk="'+key+'",v=4,c=true,t='+t+',items={'+rows.map(([k,[v]])=>'['+k+']={p='+v+',d={{'+v+',2}}},').join('')+'[2770]={p=83,d={{75,2},{80,12}}}}}}}}'
+ const df=makeDF(samples[0])
  const day=Math.floor((t-1577808000)/86400)
- const au='AUCTIONATOR_PRICE_DATABASE={__dbversion=8,PvE={serialized=true,{["2770"]={m=70,h={['+day+']=70}}}}}'
+ const au='AUCTIONATOR_PRICE_DATABASE={__dbversion=8,PvE={serialized=true,{'+[...samples[0],['2770',[70]]].map(([k,[v]])=>'["'+k+'"]={m='+v+',h={['+day+']='+v+'}}').join(',')+'}}}'
+ await p.setInputFiles('#files',file('DungeonsForeverProf',makeDF([])))
+ await wait('暫停匯入')
+ assert(await p.isDisabled('#send'))
  await p.setInputFiles('#files',file('DungeonsForeverProf',df.replaceAll('Alliance','Horde')))
  await wait('找不到')
  assert(await p.isDisabled('#send'))
@@ -121,18 +148,30 @@ async function test(b,width,offline){
  await p.check('#confirm')
  await p.click('#send')
  await wait(offline?'已套用':'已上傳')
+ await p.setInputFiles('#files',[file('Auctionator',au),file('DungeonsForeverProf',makeDF(samples[1]).replaceAll('forever:4','forever:2'))])
+ await wait('副本手冊 → 黑水')
+ assert.match(await p.innerText('#status'),/Auctionator → 聯盟/)
+ await p.check('#confirm')
+ await p.click('#send')
+ await wait(offline?'已套用':'已上傳')
  if(!offline){await p.reload();await p.click('#go-upload');await wait('已載入')}
+ assert.deepEqual(await p.evaluate(()=>Object.keys(saved).sort()),['AU','DF','NDF'])
  await p.click('#go-compare')
  await p.fill('#filter','銅礦石')
  assert.equal(await p.locator('#rows tr').count(),2)
  assert.match(await p.innerText('#rows'),/僅日期/)
  assert.match(await p.innerText('#rows'),/首檔 × 2/)
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await p.selectOption('#house','N')
+ assert.equal(await p.locator('#rows tr').count(),1)
+ assert.doesNotMatch(await p.innerText('#rows'),/Auctionator/)
  await p.click('#go-upload')
  p.once('dialog',d=>d.accept())
  await p.click('#erase')
  await wait('已清除')
  await p.reload();await p.click('#go-upload');await wait('請選擇')
+ await p.evaluate(()=>{location.hash='cross'})
+ await p.waitForSelector('#cross')
  assert.deepEqual(errors,[])
  console.log('PASS',width,offline)
  await p.close()

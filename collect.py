@@ -31,7 +31,7 @@ def fetch(label, req):
         raise RuntimeError(f"{label} {type(exc).__name__}") from None
 
 
-def sample(previous):
+def sample():
     pair = os.environ["BLIZZARD_CLIENT_ID"].strip() + ":" + os.environ["BLIZZARD_CLIENT_SECRET"]
     basic = base64.b64encode(pair.encode()).decode()
     auth, _ = fetch("OAuth", urllib.request.Request("https://oauth.battle.net/token",
@@ -46,11 +46,27 @@ def sample(previous):
         return fetch("Auction index" if not path else path, req)
 
     index, _ = market("")
-    house = next((h for h in index.get("auctions", []) if h.get("id") == 111), {})
-    if "alliance" not in str(house.get("name")).lower():
-        raise RuntimeError("Index did not confirm Alliance house 111")
-    data, modified = market("111")
-    if data.get("id") != 111 or "alliance" not in str(data.get("name")).lower():
+    books = {}
+    errors = []
+    for number, name in [(111, "alliance"), (117, "blackwater")]:
+        try:
+            books.update(collect_house(index, market, number, name))
+        except (RuntimeError, sqlite3.Error, KeyError, ValueError) as exc:
+            errors.append(f"{name} {exc}")
+    if books:
+        import catalog
+        catalog.update(books,{"Authorization":"Bearer "+auth["access_token"]})
+    if errors:
+        raise RuntimeError(", ".join(errors))
+
+
+def collect_house(index, market, number, name):
+    previous = {}
+    house = next((h for h in index.get("auctions", []) if h.get("id") == number), {})
+    if name not in str(house.get("name")).lower():
+        raise RuntimeError("Index did not confirm auction house")
+    data, modified = market(str(number))
+    if data.get("id") != number or name not in str(data.get("name")).lower():
         raise RuntimeError("Unexpected auction house")
     rule = data.get("ruleset")
     if isinstance(rule, dict):
@@ -60,11 +76,11 @@ def sample(previous):
     goods = data.get("commodities")
     goods_modified = modified
     if not isinstance(goods, list):
-        separate, goods_modified = market("111/commodities")
+        separate, goods_modified = market(f"{number}/commodities")
         goods = separate.get("auctions")
     if not isinstance(goods, list) or not goods or not data.get("auctions"):
         raise RuntimeError("Incomplete market")
-    db = sqlite3.connect(Path(__file__).resolve().parent.parent / "tw-normal-alliance.sqlite")
+    db = sqlite3.connect(Path(__file__).resolve().parent.parent / f"tw-normal-{name}.sqlite")
     db.execute("CREATE TABLE IF NOT EXISTS checks (checked TEXT, kind TEXT, modified TEXT, digest TEXT, listings INTEGER)")
     db.execute("CREATE TABLE IF NOT EXISTS prices (checked TEXT, kind TEXT, item INTEGER, lowest_copper REAL, quantity INTEGER, listings INTEGER)")
     now = datetime.now(timezone.utc).isoformat()
@@ -95,7 +111,7 @@ def sample(previous):
                            ((now,label,k,*v) for k,v in totals.items()))
         status = "baseline" if label not in previous else (
             "unchanged" if previous[label] == digest else "changed")
-        print(datetime.now(timezone.utc).isoformat(), label, len(rows), stamp, status, flush=True)
+        print(datetime.now(timezone.utc).isoformat(), name, label, len(rows), stamp, status, flush=True)
         previous[label] = digest
     book={}
     for row in data["auctions"]+goods:
@@ -110,8 +126,7 @@ def sample(previous):
     db.executemany("INSERT INTO depth VALUES (?,?)",((k,json.dumps(sorted(v.items()))) for k,v in book.items()))
     db.commit()
     db.close()
-    import catalog
-    catalog.update(book,{"Authorization":"Bearer "+auth["access_token"]})
+    return book
 
 
 if __name__ == "__main__":
@@ -121,11 +136,10 @@ if __name__ == "__main__":
     for key in ("BLIZZARD_CLIENT_ID", "BLIZZARD_CLIENT_SECRET"):
         if not os.getenv(key):
             parser.error(f"Missing {key}")
-    previous = {}
     while True:
         start = time.monotonic()
         try:
-            sample(previous)
+            sample()
         except RuntimeError as error:
             if not watch:raise SystemExit(str(error))
             print(error,flush=True)

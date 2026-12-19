@@ -111,13 +111,7 @@ function parseScan(db,official={}){
      if(valid(p))rows[k]=[scan.t,p,levels]
    }
    ensure(Object.keys(rows).length,'沒有有效掃描報價')
-   if(key===altKey){
-     const known=Object.keys(rows).filter(k=>rows[k][2].length&&official[k]?.[0])
-     const same=known.filter(k=>Math.abs(rows[k][1]/official[k][0]-1)<0.02)
-     ensure(known.length>=100&&same.length>=known.length*0.55,'區域碼 2，與台服官方行情吻合度不足，暫停匯入')
-     return ['DF',rows,'區域碼 2，請核對市場']
-   }
-   return ['DF',rows]
+   return identifyMarket('DF',rows,official)
  }
  const a=db.AUCTIONATOR_PRICE_DATABASE
  ensure(a||!db.characterConfig,'這是角色設定檔，沒有拍賣行價格。請選 WTF → Account → 帳號 → SavedVariables → Auctionator.lua，不要進入伺服器或角色資料夾。')
@@ -149,5 +143,30 @@ function parseScan(db,official={}){
    }
  }
  ensure(Object.keys(rows).length,'找不到帶日期的 Auctionator 最低價')
- return ['AU',rows]
+ return identifyMarket('AU',rows,official)
+}
+
+// The faction in the save key belongs to the character, even at Blackwater.
+function identifyMarket(plugin,rows,official){
+ const entries=Object.entries(rows).filter(([,r])=>plugin==='AU'||r[2].length)
+ function score(house){
+   const snapshots=[Object.fromEntries(Object.entries(house.prices).map(([id,r])=>[id,r[0]])),...house.history.map(h=>h[1])]
+   let best={rate:0}
+   for(const prices of snapshots){
+     let same=0,total=0
+     for(const [id,r] of entries){
+       if(!prices[id])continue
+       total++
+       if(Math.abs(r[1]/prices[id]-1)<=.02)same++
+     }
+     if(total>=50&&same/total>best.rate)best={rate:same/total,same,total}
+   }
+   return best
+ }
+ ensure(Object.keys(official.prices).length&&Object.keys(official.neutral.prices).length,'尚未取得雙邊官方行情，暫停匯入')
+ const a=score(official),n=score(official.neutral)
+ const neutral=n.rate>a.rate,winner=neutral?n:a
+ ensure(winner.rate>=.55&&Math.abs(a.rate-n.rate)>=.2,'市場比對樣本不足或結果不明，已暫停匯入。請使用近期完整掃描。')
+ const label=(plugin==='DF'?'副本手冊':'Auctionator')+' → '+(neutral?'黑水':'聯盟')
+ return [(neutral?'N':'')+plugin,rows,label+' · '+winner.same+'/'+winner.total+' 筆價格吻合']
 }

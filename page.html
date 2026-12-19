@@ -30,8 +30,8 @@ summary{cursor:pointer;color:#edc17a}
 #paths{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}
 #paths button{min-width:0;text-align:left}
 #paths small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;align-items:start}
-#results section{margin:0;padding:18px;min-width:0;overflow-wrap:anywhere}
+#results,#routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;align-items:start}
+#results section,#routes section{margin:0;padding:18px;min-width:0;overflow-wrap:anywhere}
 #results h2{font-size:19px}
 #results .profit,#results .muted{display:block;font-size:17px;margin-top:10px}
 #results .muted{color:#bac8d7}
@@ -40,7 +40,7 @@ summary{cursor:pointer;color:#edc17a}
 #results details small{color:#9caec7}
 .controls{align-items:center}
 .controls label{margin:0}
-#batch,#skill{width:85px}
+#cross input[type=number],#batch,#skill{width:85px}
 #results .learn{background:#0c1624;padding:10px 12px;margin:10px 0;border-radius:8px;border-left:2px solid #d2a960;font-size:14px}
 #results .learn p{margin:4px 0;color:#d3deec}
 #results .learn small{display:block;font-size:13px}
@@ -51,8 +51,8 @@ summary{cursor:pointer;color:#edc17a}
 @media(max-width:760px){#paths{grid-template-columns:repeat(2,minmax(0,1fr))}#paths button{padding:9px}nav{gap:3px}}
 .demand{color:#91dfcc;font-size:14px;margin-top:4px}
 </style>
-<header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟</span></header>
-<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-compare">行情比價</button><button id="go-upload">匯入掃描</button></nav>
+<header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟角色</span></header>
+<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-upload">匯入掃描</button></nav>
 <main id="home">
 <header><h1>今日撿漏</h1><span id="score" role="status"></span></header>
 <div id="paths"></div>
@@ -79,16 +79,29 @@ summary{cursor:pointer;color:#edc17a}
 <label id="positiveLabel"><input type="checkbox" id="positive"> 只看候選</label></div>
 <p id="method"></p><div id="results"></div><button id="nextResults">再看 12 筆</button>
 </main>
+<main id="cross" hidden>
+<header><h1>跨市場套利</h1><span id="routeCount"></span></header>
+<div class="controls">
+<select id="direction" aria-label="搬貨方向"><option value="both">雙向比較</option><option value="A">聯盟買 → 黑水賣</option><option value="N">黑水買 → 聯盟賣</option></select>
+<input id="crossSearch" type="search" placeholder="繁中名稱或 ID" aria-label="跨市場搜尋">
+<label>件數 <input type="number" id="units" min="1" max="999" value="1"></label>
+<label>聯盟費率 % <input type="number" id="feeA" min="0" max="100" value="5"></label>
+<label>黑水費率 % <input type="number" id="feeN" min="0" max="100" value="15"></label>
+<label>每趟成本（金） <input type="number" id="travel" min="0" step="0.01" value="0"></label>
+</div>
+<p>只列兩邊都有掛單的消耗品與材料，排除疑似誘單。按檔買足後，以賣方市場最低價少 1 銅試算，有歷史日低中位價時以它為上限。假設全數售出，未計流標押金。費率是估值，請先確認遊戲內費率、搬貨限制與掛單。</p>
+<div id="routes"></div><button id="moreRoutes">再看 12 筆</button>
+</main>
 <section id="upload" hidden><small>01　遊戲掃描</small><h1>匯入拍賣行行情</h1>
 <p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
 <input id="files" type="file" accept=".lua" multiple aria-label="選取存檔">
-<label id="verify" hidden><input id="confirm" type="checkbox"> 確認所選掃描來自台服永恆 PvE 聯盟</label>
+<label id="verify" hidden><input id="confirm" type="checkbox"> 確認下方每個檔案的市場判定正確</label>
 <p id="status" role="status">讀取中…</p>
 <button id="send" disabled>上傳並重算</button> <button id="erase" hidden>刪除雲端備份</button>
-<p id="privacy">只傳物品編號、價格、數量與時間（含近 14 日低價）。上傳會取代同一插件的備份。刪除瀏覽器備份後，網站仍顯示初始比價資料。請用同一瀏覽器開啟，清除網站資料會失去存取權。</p>
+<p id="privacy">只傳物品編號、價格、數量與時間（含近 14 日低價）。上傳會取代同一市場、同一插件的備份。刪除瀏覽器備份後，網站仍顯示初始比價資料。請用同一瀏覽器開啟，清除網站資料會失去存取權。</p>
 </section>
 <div id="compare" hidden><header><h2>掃描比價</h2><span id="count"></span></header>
-<p id="stamp"></p>
+<select id="house" aria-label="比價市場"><option value="A">聯盟</option><option value="N">黑水（中立）</option></select><p id="stamp"></p>
 <p>優先顯示低於官方掛單的掃描價。副本手冊無逐檔資料時標示為參考價。價差不代表成交利潤，購買前請在遊戲確認。</p>
 <input id="filter" type="search" placeholder="搜尋繁中名稱或物品 ID" aria-label="搜尋繁中名稱或物品 ID">
 <label><input type="checkbox" id="unknown"> 顯示尚未取得繁中名稱的物品 <span id="missing"></span></label>
@@ -104,23 +117,27 @@ const amount=o=>Object.keys(o||{}).length
 let saved={},pending={},key='',limit=30,seq=0
 /*ANALYSIS*/
 /*DEALS*/
+/*CROSS*/
+$('house').onchange=()=>{limit=30;draw(false)}
 function draw(refresh=true){
- if(refresh){updateAnalysis();showDeals()}
- const sources=amount(saved)?saved:market.seed
+ if(refresh){updateAnalysis();showDeals();if(!$("cross").hidden)renderCross()}
+ const neutral=$('house').value==='N',m=neutral?market.neutral:market
+ const uploaded=neutral?saved.NDF||saved.NAU:saved.DF||saved.AU
+ const sources=neutral?neutralFiles():uploaded?saved:market.seed
  const ids=new Set([...Object.keys(sources.DF||{}),...Object.keys(sources.AU||{})])
- $('count').textContent=ids.size?(ids.size+(amount(saved)?' 種已匯入':' 種初始掃描比價（區域碼 2 待核對）')):'官方行情'
+ $('count').textContent=ids.size?(ids.size+(uploaded?' 種已匯入':' 種初始掃描比價')):'官方行情'
  $('erase').hidden=!amount(saved)
- $('stamp').textContent='官方行情 '+amount(market.prices)+' 種 · '+tw(Date.parse(market.stamps[0]))+' 台北時間'+(offline?' · 離線快照':'')
+ $('stamp').textContent='官方行情 '+amount(m.prices)+' 種 · '+(m.stamps.length?tw(Date.parse(m.stamps[0]))+' 台北時間':'尚無快照')+(offline?' · 離線快照':'')
  const list=[]
  let missing=0
- for(const id of new Set([...ids,...Object.keys(market.prices)])){
+ for(const id of new Set([...ids,...Object.keys(m.prices)])){
    const query=$('filter').value.trim()
    if(!market.names[id]?.[0]){
      missing++
      if(!$('unknown').checked&&query!==id)continue
    }
    if((/^\d+$/.test(query)?id!==query:!titleOf(id).includes(query)))continue
-   const base=market.prices[id]?.[0]
+   const base=m.prices[id]?.[0]
    for(const source of ids.has(id)?['DF','AU']:['']){
      const r=sources[source]?.[id]
      if(source&&!r)continue
@@ -143,7 +160,7 @@ function draw(refresh=true){
    const links=[['task',usage?.task,'任務'],['craft',usage?.craft,'用途'],['green',market.de[x.id],'分解']]
    for(const [kind,ok,text] of links)if(ok){
      const btn=document.createElement('button')
-     btn.className='usage';btn.textContent=text
+     btn.className='usage';btn.textContent=(neutral?'聯盟':'')+text
      btn.onclick=()=>goAnalysis(kind,false,x.id)
      cell.append(btn)
    }
@@ -162,7 +179,7 @@ function ready(){
 }
 $('confirm').onchange=ready
 $('files').onchange=async()=>{
- let warning=''
+ const notes=[]
  const run=++seq,files=[...$('files').files],obj={}
  pending={};$('verify').hidden=true;$('confirm').checked=false;ready()
  try{
@@ -171,13 +188,13 @@ $('files').onchange=async()=>{
    for(const f of files){
      const result=await f.arrayBuffer()
      if(run!==seq)return
-     const [name,data,note]=parseScan(lua(new Uint8Array(result)),market.prices)
-     if(note)warning=note
-     ensure(!obj[name],'同一插件請只選一份檔案')
+     const [name,data,note]=parseScan(lua(new Uint8Array(result)),market)
+     notes.push(note+' · '+amount(data)+' 種')
+     ensure(!obj[name],'同一市場的同一插件請只選一份檔案')
      obj[name]=data
    }
-   pending=obj;$('verify').hidden=!obj.AU&&!warning
-   $('status').textContent=(warning?warning+' ｜ ':'')+Object.entries(obj).map(([k,v])=>(k==='DF'?'副本手冊':'Auctionator')+' · '+amount(v)+' 種').join(' ｜ ')
+   pending=obj;$('verify').hidden=false
+   $('status').textContent=notes.join(' ｜ ')
    ready()
  }catch(e){if(run===seq)$('status').textContent=e.message}
 }
@@ -199,8 +216,10 @@ async function sync(method){
      }
      saved=await api(method)
    }
+   if(method==='POST')$('house').value=pending.DF||pending.AU?'A':'N'
    pending={};$('files').value='';$('verify').hidden=true;$('filter').value='';limit=30
    $('status').textContent=method==='POST'?(offline?'已套用':'已上傳並重算'):method==='DELETE'?'已清除':amount(saved)?'已載入雲端備份':'請選擇遊戲存檔'
+   if(amount(saved))$('status').textContent+=' · '+Object.keys(saved).map(k=>(k.startsWith('N')?'黑水':'聯盟')+(k.endsWith('DF')?'副本手冊':' Auctionator')).join('、')
  }catch(e){$('status').textContent='請允許網站儲存並確認網路連線。'+e.message}
  finally{$('files').disabled=$('erase').disabled=$('confirm').disabled=false;ready();draw()}
 }
@@ -210,6 +229,7 @@ $('unknown').onchange=$('filter').oninput=()=>{limit=30;draw(false)}
 $('more').onclick=()=>{limit+=30;draw(false)}
 updateAnalysis();showDeals()
 function openRecipe(){
+ if(location.hash==='#cross')return switchTab('cross')
  const id=location.hash.match(/^#recipe=(\d+)$/)?.[1]
  if(!id)return
  const recipe=market.recipes[id]

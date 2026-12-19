@@ -83,7 +83,7 @@ function showDeals(){
    pair(more,'日低中位價',x.ref?coins(x.ref)+' · '+x.samples+' 天':'不足 3 天')
    add(more,'p',x.matched?'Auctionator 同日最低報價一致。':'缺同日相符的 Auctionator 報價。')
    add(more,'button','查看行情  #'+x.id).onclick=()=>{
-     $('filter').value=x.id;limit=30;switchTab('compare');draw()
+     $('filter').value=x.id;limit=30;$('house').value='A';switchTab('compare');draw()
    }
    target.append(card)
  }
@@ -91,12 +91,13 @@ function showDeals(){
  $('expand').hidden=list.length<=visible
 }
 function switchTab(id){
- for(const tab of ['home','research','compare','upload']){
+ for(const tab of ['home','research','compare','cross','upload']){
    $(tab).hidden=tab!==id
    $('go-'+tab).setAttribute('aria-pressed',String(tab===id))
  }
+ if(id==='cross')renderCross()
  window.scrollTo(0,0)
 }
-for(const id of ['home','research','compare','upload'])$('go-'+id).onclick=()=>{switchTab(id);if(id==='research')renderAnalysis()}
+for(const id of ['home','research','compare','cross','upload'])$('go-'+id).onclick=()=>{switchTab(id);if(id==='research')renderAnalysis()}
 for(const id of ['rank','budget','mode','repeat'])$(id).onchange=()=>{visible=6;showDeals()}
 $('expand').onclick=()=>{visible+=6;showDeals()}

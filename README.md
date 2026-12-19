@@ -28,3 +28,11 @@ analysis.js 只採用較新的逐檔價格。參考 [DungeonsForever](https://gi
 learning.json 由 learn.py 將 [ForeverAuctionatorLedger](https://github.com/ttik3r/ForeverAuctionatorLedger/tree/943e8989d4bb11d135d51cad98846ad879d2b2fe) 的 RecipeSources 資料整理成繁中取得提示。以專業、產出品、件數及材料組合比對暴雪台服配方，過濾部落限定商人，只對唯一匹配列出來源。材料表不同但同一成品只有一筆對應的提示標記 variant。部分採礦條目及深穴掉落為人工查核補充。可在 recipes.py 完成後執行 python3 learn.py /path/to/ForeverAuctionatorLedger.zip 重建索引。網站的藍圖連結為暴雪配方 ID，不等於教學物品或法術 ID。
 
 來源包含 Blizzard WoW Forever 1.60.1.71309 客戶端資料、wow-classic-items、pfQuest、[Efficient Games](https://efficient.games) 和 [Polestar](https://github.com/fitzforge/polestar) 的玩家觀察紀錄。後兩者為 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，本站對欄位進行篩選、比對及翻譯。完整出處及授權見 notices/。
+
+## 聯盟與黑水
+
+採集器每 15 分鐘檢查台服永恆普通規則集 2 的聯盟 111 和黑水 117，分別保存在 ../tw-normal-alliance.sqlite 和 ../tw-normal-blackwater.sqlite。暴雪發布時間可能落後檢查時間。官方價格改變時才記錄快照，頁面載入近 24 小時最多 48 組，跨市場明細顯示各市場最近 5 筆可用低價。
+
+插件市場鍵中的 Alliance 表示角色陣營。匯入時各檔獨立比對官方快照，副本手冊只用有價格檔位的物品。每個市場取至少 50 個可比物品的最高吻合率，價格容差 2%，至少 55% 吻合並領先另一市場 20 個百分點才可確認。比對是推估，無法拆分同一檔案內混合的歷史。每個瀏覽器分市場、分插件保存最後一次上傳，清除時一併刪除。
+
+網址加 #cross 直接開啟雙向試算。預設聯盟費率 5%、黑水 15% 僅為試算假設，可按遊戲實際費率調整。依賣方市場在售量累減排序。每趟成本按整批扣一次，假設能按件買入並全數售出，請確認整組限制、掛單與交易條件。
