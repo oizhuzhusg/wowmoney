@@ -1,0 +1,83 @@
+import hashlib,json,sqlite3,time,re,os,threading,sys
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+ROOT=Path(__file__).resolve().parent
+db=ROOT.parent/'tw-normal-alliance.sqlite'
+slots=ROOT/'cache'
+slots.mkdir(exist_ok=True,mode=0o700)
+lock=threading.Lock()
+
+def market():
+    with sqlite3.connect(db) as c:
+        stamps=c.execute('select modified from checks order by checked desc limit 2').fetchall()
+        data=c.execute('''select item,min(lowest_copper),sum(quantity) from prices
+        join (select kind,max(checked) checked from prices group by kind) using(kind,checked) group by item''')
+        return dict(stamps=[x[0] for x in stamps],prices={i:[p,q] for i,p,q in data})
+
+def check(ok):
+    if not ok:raise ValueError()
+
+def validate(obj):
+    check(type(obj)==dict and obj and set(obj)<={'DF','AU'})
+    for source,items in obj.items():
+        check(type(items)==dict and 0<len(items)<=50000)
+        for k,row in items.items():
+            check(re.fullmatch('[1-9][0-9]{0,8}',k) and type(row)==list and len(row)==3)
+            t,p,levels=row
+            check(type(t)==int and 0<t<=time.time()+60)
+            check(type(p) in (float,int) and 0<p<1e13)
+            check(type(levels)==list and (source=='DF' or not levels))
+            last=0
+            for pair in levels:
+                check(type(pair)==list and len(pair)==2)
+                a,q=pair
+                check(type(a) in (float,int) and last<a<1e13 and type(q)==int and 0<q<=100000000)
+                last=a
+
+def page(offline=False):
+    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market())+';').replace('/*IMPORT*/',(ROOT/'import.js').read_text())
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self,status,data,mime='application/json'):
+        body=(json.dumps(data) if mime=='application/json' else data).encode()
+        self.send_response(status)
+        self.send_header('Content-Type',mime+'; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        route=self.path.split('?')[0]
+        if route in ('/','/index.html'):return self.reply(200,page(),'text/html')
+        if route=='/market.json':return self.reply(200,market())
+        if route!='/scan':return self.reply(404,{})
+        self.scan()
+
+    def scan(self):
+        key=self.headers.get('X-WowMoney-Key','')
+        if self.path!='/scan' or not re.fullmatch('[a-f0-9]{64}',key):return self.reply(403,{})
+        file=slots/(hashlib.sha256(key.encode()).hexdigest()+'.json')
+        try:
+            if self.command=='POST':
+                n=int(self.headers.get('Content-Length','0'))
+                check(0<n<=8388608 and self.headers.get_content_type()=='application/json')
+                self.connection.settimeout(20)
+                obj=json.loads(self.rfile.read(n).decode())
+                validate(obj)
+            with lock:
+                if self.command=='DELETE':file.unlink(missing_ok=True)
+                current=json.loads(file.read_text()) if file.exists() else {}
+                if self.command=='POST':
+                    current.update(obj)
+                    temp=file.with_suffix('.tmp')
+                    temp.write_text(json.dumps(current))
+                    temp.replace(file)
+            self.reply(200,current)
+        except (TypeError,ValueError,RecursionError):self.reply(400,{})
+        except OSError:self.reply(503,{})
+    do_POST=do_DELETE=scan
+
+if __name__=='__main__':
+    if '--export' in sys.argv:(ROOT/'index.html').write_text(page(True))
+    else:ThreadingHTTPServer(('0.0.0.0',3000),Handler).serve_forever()

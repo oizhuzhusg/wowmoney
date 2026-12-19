@@ -1,0 +1,110 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WoWMoney · 掃描行情</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{background:#0b121d;color:#edf1f6;margin:0 auto;padding:5vw 18px;max-width:960px;font:16px/1.65 system-ui}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}b,small{color:#edc17a}header strong{font-size:24px}p,span,th{color:#a6b9d0}section{border:1px solid #334257;border-radius:16px;background:#131f30;padding:clamp(14px,3vw,28px);margin:24px 0}h1,h2{margin:0}h1{font-size:27px}button,input{font:inherit;color:inherit;padding:9px;border:1px solid #455773;background:#0e1724;border-radius:8px;max-width:100%}button{cursor:pointer;padding:10px 18px}button:disabled{opacity:.45;cursor:default}#send{background:#f2c780;color:#162130;font-weight:bold}label{display:block;margin:12px 0}label[hidden]{display:none}#status{color:#8ee2cc;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;border-bottom:1px solid #28394e;padding:12px 5px}th:first-child,td:first-child{text-align:left}article{overflow:auto}td{white-space:nowrap}#filter{width:100%;margin-top:15px}footer{margin-top:25px}#more{margin-top:12px}
+</style>
+<header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟</span></header>
+<section><small>01　遊戲掃描</small><h1>匯入拍賣行行情</h1>
+<p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
+<input id="files" type="file" accept=".lua" multiple aria-label="選取存檔">
+<label id="verify" hidden><input id="confirm" type="checkbox"> 確認 Auctionator 掃描來自台服永恆 PvE 聯盟</label>
+<p id="status" role="status">讀取中…</p>
+<button id="send" disabled>上傳並重算</button> <button id="erase" hidden>刪除雲端備份</button>
+<p id="privacy">只傳物品編號、價格、數量與時間。上傳會取代同一插件的備份。請用同一瀏覽器開啟，清除網站資料會失去存取權。</p>
+</section>
+<header><h2>掃描比價</h2><span id="count"></span></header>
+<p id="stamp"></p>
+<p>優先顯示低於官方掛單的掃描價。副本手冊無逐檔資料時標示為參考價。價差不代表成交利潤，購買前請在遊戲確認。</p>
+<input id="filter" type="search" placeholder="搜尋物品 ID" aria-label="搜尋物品 ID">
+<article><table><thead><tr><th>物品 ID</th><th>官方低價</th><th>掃描單價</th><th>價差</th><th>來源與台北時間</th></tr></thead><tbody id="rows"></tbody></table></article>
+<button id="more">更多行情</button>
+<footer><small>價格單位為銅幣　·　官方資料來自 Blizzard Game Data API</small></footer>
+<script>
+/*BOOT*/
+/*IMPORT*/
+const $=id=>document.getElementById(id)
+const tw=t=>new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})
+const amount=o=>Object.keys(o||{}).length
+let saved={},pending={},key='',limit=30,seq=0
+function draw(){
+ const ids=new Set([...Object.keys(saved.DF||{}),...Object.keys(saved.AU||{})])
+ $('count').textContent=ids.size+' 種已匯入'
+ $('erase').hidden=!ids.size
+ $('stamp').textContent='官方行情 '+amount(market.prices)+' 種 · '+tw(Date.parse(market.stamps[0]))+' 台北時間'+(offline?' · 離線快照':'')
+ const list=[]
+ for(const id of ids.size?ids:Object.keys(market.prices)){
+   if(!id.includes($('filter').value.trim()))continue
+   const base=market.prices[id]?.[0]
+   for(const source of ids.size?['DF','AU']:['']){
+     const r=saved[source]?.[id]
+     if(source&&!r)continue
+     const label=source==='AU'?'Auctionator':r?.[2].length?'副本手冊 首檔 × '+r[2][0][1]:'副本手冊參考'
+     list.push({id,base,p:r?.[1],diff:base&&r?(r[1]/base-1)*100:null,info:r?label+' · '+tw(r[0]*1000):'—'})
+   }
+ }
+ list.sort((a,b)=>(a.diff??Infinity)-(b.diff??Infinity))
+ $('rows').replaceChildren()
+ for(const x of list.slice(0,limit)){
+   const row=$('rows').insertRow()
+   for(const v of [x.id,x.base,x.p,x.diff==null?'—':x.diff.toFixed(1)+'%',x.info])row.insertCell().textContent=typeof v==='number'?v.toLocaleString('zh-TW'):v??'—'
+ }
+ $('more').hidden=list.length<=limit
+}
+async function api(method){
+ const res=await fetch('./scan',{method,headers:{'X-WowMoney-Key':key,'Content-Type':'application/json'},body:method==='POST'?JSON.stringify(pending):undefined,cache:'no-store'})
+ ensure(res.ok,'同步失敗，請確認連線。上傳上限 8 MB。')
+ return res.json()
+}
+function ready(){
+ $('send').disabled=!amount(pending)||!!pending.AU&&!$('confirm').checked||(!offline&&!key)
+}
+$('confirm').onchange=ready
+$('files').onchange=async()=>{
+ const run=++seq,files=[...$('files').files],obj={}
+ pending={};$('verify').hidden=true;$('confirm').checked=false;ready()
+ try{
+   ensure(files.length&&files.length<=2&&files.every(f=>f.size<=48*1024*1024),'每次選一至兩個檔案，每個上限 48 MB')
+   $('status').textContent='正在解析…'
+   for(const f of files){
+     const result=await f.arrayBuffer()
+     if(run!==seq)return
+     const [name,data]=parseScan(lua(new Uint8Array(result)))
+     ensure(!obj[name],'同一插件請只選一份檔案')
+     obj[name]=data
+   }
+   pending=obj;$('verify').hidden=!obj.AU
+   $('status').textContent=Object.entries(obj).map(([k,v])=>(k==='DF'?'副本手冊':'Auctionator')+' · '+amount(v)+' 種').join(' ｜ ')
+   ready()
+ }catch(e){if(run===seq)$('status').textContent=e.message}
+}
+async function sync(method){
+ $('send').disabled=$('files').disabled=$('erase').disabled=$('confirm').disabled=true
+ try{
+   if(offline){
+     $('send').textContent='本機套用'
+     $('privacy').textContent='離線模式，資料只留在本頁。'
+     $('erase').textContent='清除'
+     saved=method==='DELETE'?{}:{...saved,...pending}
+   }else{
+     if(!key){
+       key=localStorage.getItem('wmUploadV2')
+       if(!key){
+         const k=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
+         localStorage.setItem('wmUploadV2',k);key=k
+       }
+     }
+     saved=await api(method)
+   }
+   pending={};$('files').value='';$('verify').hidden=true;$('filter').value='';limit=30
+   $('status').textContent=method==='POST'?(offline?'已套用':'已上傳並重算'):method==='DELETE'?'已清除':amount(saved)?'已載入雲端備份':'請選擇遊戲存檔'
+ }catch(e){$('status').textContent='請允許網站儲存並確認網路連線。'+e.message}
+ finally{$('files').disabled=$('erase').disabled=$('confirm').disabled=false;ready();draw()}
+}
+$('send').onclick=()=>sync('POST')
+$('erase').onclick=()=>{if(confirm('確定清除已儲存的插件報價？'))sync('DELETE')}
+$('filter').oninput=()=>{limit=30;draw()}
+$('more').onclick=()=>{limit+=30;draw()}
+sync('GET')
+if(!offline)setInterval(async()=>{try{const res=await fetch('./market.json');if(res.ok){Object.assign(market,await res.json());draw()}}catch{}},60000)
+</script></html>
