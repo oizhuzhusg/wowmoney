@@ -47,6 +47,7 @@ function lua(bytes){
    if(k===';')continue
    ensure(next()==='=')
    const value=val(next())
+   if(k==='AUCTIONATOR_CHARACTER_CONFIG')db.characterConfig=true
    if(['DungeonsForeverProfDB','AUCTIONATOR_PRICE_DATABASE'].includes(k))db[k]=value
  }
  return db
@@ -111,6 +112,7 @@ function parseScan(db){
    return ['DF',rows]
  }
  const a=db.AUCTIONATOR_PRICE_DATABASE
+ ensure(a||!db.characterConfig,'這是角色設定檔，沒有拍賣行價格。請選 WTF → Account → 帳號 → SavedVariables → Auctionator.lua，不要進入伺服器或角色資料夾。')
  ensure(a?.__dbversion===8,'請選 Auctionator 第 8 版資料庫或 DungeonsForeverProf.lua')
  const keys=Object.keys(a).filter(k=>/^(PvE|普通)( (Alliance|聯盟|联盟))?$/i.test(new TextDecoder().decode(Uint8Array.from(k,c=>c.charCodeAt(0)))))
  ensure(keys.length===1,'未找到唯一的 PvE 市場，已停止匯入')
