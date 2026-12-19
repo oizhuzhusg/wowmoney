@@ -19,7 +19,8 @@ async function test(b,width,offline){
  const t=Math.floor(Date.now()/1000)
  const key='rules:1:forever:4:000:Alliance'
  const df='DungeonsForeverProfDB={prof={auctionFullScans={["'+key+'"]={mk="'+key+'",v=4,c=true,t='+t+',items={[2770]={p=83,d={{75,2},{80,12}}}}}}}}'
- const au='AUCTIONATOR_PRICE_DATABASE={__dbversion=8,PvE={serialized=true,{["2770"]={m=70,s='+t+'}}}}'
+ const day=Math.floor((t-1577808000)/86400)
+ const au='AUCTIONATOR_PRICE_DATABASE={__dbversion=8,PvE={serialized=true,{["2770"]={m=70,h={['+day+']=70}}}}}'
  await p.setInputFiles('#files',file('DungeonsForeverProf',df.replaceAll('Alliance','Horde')))
  await wait('找不到')
  assert(await p.isDisabled('#send'))
@@ -31,6 +32,7 @@ async function test(b,width,offline){
  await wait(offline?'已套用':'已上傳')
  if(!offline){await p.reload();await wait('已載入')}
  assert.equal(await p.locator('#rows tr').count(),2)
+ assert.match(await p.innerText('#rows'),/僅日期/)
  assert.match(await p.innerText('#rows'),/首檔 × 2/)
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  p.once('dialog',d=>d.accept())

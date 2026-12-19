@@ -1,3 +1,4 @@
+from datetime import date,datetime,timezone,timedelta
 import hashlib,json,sqlite3,time,re,os,threading,sys
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -24,7 +25,10 @@ def validate(obj):
         for k,row in items.items():
             check(re.fullmatch('[1-9][0-9]{0,8}',k) and type(row)==list and len(row)==3)
             t,p,levels=row
-            check(type(t)==int and 0<t<=time.time()+60)
+            if source=='AU' and type(t)==str:
+                check(re.fullmatch(r'\d{4}-\d{2}-\d{2}',t) and date(2020,1,1)<=date.fromisoformat(t)<=datetime.now(timezone(timedelta(hours=8))).date())
+            else:
+                check(type(t)==int and 0<t<=time.time()+60)
             check(type(p) in (float,int) and 0<p<1e13)
             check(type(levels)==list and (source=='DF' or not levels))
             last=0

@@ -8,7 +8,7 @@
 <section><small>01　遊戲掃描</small><h1>匯入拍賣行行情</h1>
 <p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
 <input id="files" type="file" accept=".lua" multiple aria-label="選取存檔">
-<label id="verify" hidden><input id="confirm" type="checkbox"> 確認 Auctionator 掃描來自台服永恆 PvE 聯盟</label>
+<label id="verify" hidden><input id="confirm" type="checkbox"> 確認所選掃描來自台服永恆 PvE 聯盟</label>
 <p id="status" role="status">讀取中…</p>
 <button id="send" disabled>上傳並重算</button> <button id="erase" hidden>刪除雲端備份</button>
 <p id="privacy">只傳物品編號、價格、數量與時間。上傳會取代同一插件的備份。請用同一瀏覽器開啟，清除網站資料會失去存取權。</p>
@@ -40,10 +40,11 @@ function draw(){
      const r=saved[source]?.[id]
      if(source&&!r)continue
      const label=source==='AU'?'Auctionator':r?.[2].length?'副本手冊 首檔 × '+r[2][0][1]:'副本手冊參考'
-     list.push({id,base,p:r?.[1],diff:base&&r?(r[1]/base-1)*100:null,info:r?label+' · '+tw(r[0]*1000):'—'})
+     const stale=typeof r?.[0]==='string'&&r[0]!==new Date(Date.now()+28800000).toISOString().slice(0,10)
+     list.push({id,stale,base,p:r?.[1],diff:base&&r?(r[1]/base-1)*100:null,info:r?label+' · '+(typeof r[0]==='string'?r[0]+'（僅日期）':tw(r[0]*1000)):'—'})
    }
  }
- list.sort((a,b)=>(a.diff??Infinity)-(b.diff??Infinity))
+ list.sort((a,b)=>Number(a.stale)-Number(b.stale)||(a.diff??Infinity)-(b.diff??Infinity))
  $('rows').replaceChildren()
  for(const x of list.slice(0,limit)){
    const row=$('rows').insertRow()
@@ -57,10 +58,11 @@ async function api(method){
  return res.json()
 }
 function ready(){
- $('send').disabled=!amount(pending)||!!pending.AU&&!$('confirm').checked||(!offline&&!key)
+ $('send').disabled=!amount(pending)||!$('verify').hidden&&!$('confirm').checked||(!offline&&!key)
 }
 $('confirm').onchange=ready
 $('files').onchange=async()=>{
+ let warning=''
  const run=++seq,files=[...$('files').files],obj={}
  pending={};$('verify').hidden=true;$('confirm').checked=false;ready()
  try{
@@ -69,12 +71,13 @@ $('files').onchange=async()=>{
    for(const f of files){
      const result=await f.arrayBuffer()
      if(run!==seq)return
-     const [name,data]=parseScan(lua(new Uint8Array(result)))
+     const [name,data,note]=parseScan(lua(new Uint8Array(result)),market.prices)
+     if(note)warning=note
      ensure(!obj[name],'同一插件請只選一份檔案')
      obj[name]=data
    }
-   pending=obj;$('verify').hidden=!obj.AU
-   $('status').textContent=Object.entries(obj).map(([k,v])=>(k==='DF'?'副本手冊':'Auctionator')+' · '+amount(v)+' 種').join(' ｜ ')
+   pending=obj;$('verify').hidden=!obj.AU&&!warning
+   $('status').textContent=(warning?warning+' ｜ ':'')+Object.entries(obj).map(([k,v])=>(k==='DF'?'副本手冊':'Auctionator')+' · '+amount(v)+' 種').join(' ｜ ')
    ready()
  }catch(e){if(run===seq)$('status').textContent=e.message}
 }

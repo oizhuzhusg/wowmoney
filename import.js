@@ -90,14 +90,16 @@ function unpack(x){
  for(const k of Object.keys(obj))if(/^\d+$/.test(k))Object.assign(out,unpack(obj[k]))
  return out
 }
-function parseScan(db){
+function parseScan(db,official={}){
  const valid=p=>Number.isFinite(p)&&p>0&&p<1e13
  const time=t=>Number.isSafeInteger(t)&&t>0&&t<=Date.now()/1000+30
  const id=k=>/^[1-9]\d{0,8}$/.test(k)
  const rows={}
  if(db.DungeonsForeverProfDB){
-   const key='rules:1:forever:4:000:Alliance'
+   const twKey='rules:1:forever:4:000:Alliance'
+   const altKey='rules:1:forever:2:000:Alliance'
    const prof=db.DungeonsForeverProfDB.prof
+   const key=prof?.auctionFullScans?.[twKey]?twKey:prof?.auctionFullScans?.[altKey]?altKey:twKey
    const scan=prof?.auctionFullScans?.[key]??prof?.auctionFullScan
    ensure(scan?.mk===key,'找不到台服永恆 PvE 聯盟資料')
    ensure([3,4].includes(scan.v)&&scan.c===true&&!scan.failure&&scan.expected===scan.received&&time(scan.t),'掃描不完整或時間異常')
@@ -109,6 +111,12 @@ function parseScan(db){
      if(valid(p))rows[k]=[scan.t,p,levels]
    }
    ensure(Object.keys(rows).length,'沒有有效掃描報價')
+   if(key===altKey){
+     const known=Object.keys(rows).filter(k=>rows[k][2].length&&official[k]?.[0])
+     const same=known.filter(k=>Math.abs(rows[k][1]/official[k][0]-1)<0.02)
+     ensure(known.length>=100&&same.length>=known.length*0.55,'區域碼 2，與台服官方行情吻合度不足，暫停匯入')
+     return ['DF',rows,'區域碼 2，請核對市場']
+   }
    return ['DF',rows]
  }
  const a=db.AUCTIONATOR_PRICE_DATABASE
@@ -120,8 +128,17 @@ function parseScan(db){
    if(!id(k))continue
    let item
    try{item=unpack(v)}catch{continue}
-   if(time(item.s)&&valid(item.m))rows[k]=[item.s,item.m,[]]
+   if(!valid(item.m))continue
+   if(time(item.s))rows[k]=[item.s,item.m,[]]
+   else if(item.s==null){
+     // Auctionator day zero is local 2020-01-01. Preserve calendar precision.
+     const days=Object.keys(item.h||{}).filter(day=>/^\d{1,5}$/.test(day)&&valid(item.h[day]))
+     if(!days.length)continue
+     const day=days.reduce((max,v)=>Math.max(max,+v),0)
+     if(day<=Math.floor((Date.now()/1000-1577808000)/86400))
+       rows[k]=[new Date(Date.UTC(2020,0,1+day)).toISOString().slice(0,10),item.m,[]]
+   }
  }
- ensure(Object.keys(rows).length,'找不到帶時間的 Auctionator 最低價')
+ ensure(Object.keys(rows).length,'找不到帶日期的 Auctionator 最低價')
  return ['AU',rows]
 }
