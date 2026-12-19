@@ -107,7 +107,7 @@ def sample(previous):
         levels[price]=levels.get(price,0)+qty
     db.execute("CREATE TABLE IF NOT EXISTS depth (id INTEGER PRIMARY KEY, levels TEXT)")
     db.execute("DELETE FROM depth")
-    db.executemany("INSERT INTO depth VALUES (?,?)",((k,json.dumps(sorted(v.items())[:6])) for k,v in book.items()))
+    db.executemany("INSERT INTO depth VALUES (?,?)",((k,json.dumps(sorted(v.items()))) for k,v in book.items()))
     db.commit()
     db.close()
     import catalog

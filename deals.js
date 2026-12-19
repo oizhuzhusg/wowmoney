@@ -1,32 +1,16 @@
-function findDeals(market,saved,budget,rank){
- const stamp=Math.max(...market.stamps.map(Date.parse))
- const seed=market.seed||{}
- const df=saved.DF||seed.DF||{},au=saved.AU||seed.AU||{}
+function findDeals(market,book,budget,rank){
  const result=[]
- for(const id of new Set([...Object.keys(df),...Object.keys(market.depth)])){
+ for(const row of Object.values(book)){
+   const {id,levels,p,n,ref,matched,risk}=row
    const item=market.names[id]
-   if(!item?.[0]||[2,4].includes(item[1])||/DNT|OMIT|PH\]/i.test(item[0]))continue
-   const scan=df[id]
-   const newer=scan?.[2]?.length&&scan[0]*1000>stamp
-   const levels=newer?scan[2]:market.depth[id]
-   if(!levels||levels.length<3)continue
-   const [[p,n],[q,r],[z,s]]=levels
+   if(risk||!item?.[0]||[2,4].includes(item[1])||/DNT|OMIT|PH\]/i.test(item[0])||levels.length<3)continue
+   const [, [q,r],[z,s]]=levels
    const cost=Math.ceil(p*n)
    if((budget&&cost>budget)||q<1.15*p||z>1.15*q||r+s<n)continue
-   const t=newer?scan[0]*1000:stamp
-   const day=Math.floor((t/1000-1577808000)/86400)
-   const quote=au[id],daily=quote?.[3]||{}
-   const lows=[]
-   for(let i=day-14;i<day;i++)if(daily[i]>0)lows.push(daily[i])
-   lows.sort((a,b)=>a-b)
-   const samples=lows.length
-   const ref=samples>=3?(lows[Math.floor((samples-1)/2)]+lows[Math.floor(samples/2)])/2:null
-   const matched=quote?.[1]===p&&(typeof quote[0]==='number'?Math.floor((quote[0]-1577808000)/86400)===day:quote[0]===new Date(t+28800000).toISOString().slice(0,10))
    const target=Math.floor(Math.min(q-1,ref??Infinity))
    const profit=Math.floor(target*n*95/100)-cost
    if(profit<100||profit>cost*1.2)continue
-   const source=newer?(saved.DF?'副本手冊':'副本手冊 · 區域碼 2 待核對'):'暴雪官方'
-   result.push({id,p,n,q,levels,cost,profit,roi:profit/cost*100,t,source,samples,ref,target,confirmed:!!(matched&&ref),matched})
+   result.push({...row,q,cost,profit,roi:profit/cost*100,target,confirmed:!!(matched&&ref)})
  }
  return result.sort((a,b)=>rank==='cost'?a.cost-b.cost:b[rank]-a[rank])
 }
@@ -40,7 +24,7 @@ function titleOf(id){
 }
 let visible=6
 function showDeals(){
- const all=findDeals(market,saved,+$('budget').value,$('rank').value)
+ const all=findDeals(market,book,+$('budget').value,$('rank').value)
  const verified=all.filter(x=>x.confirmed)
  const strict=$('mode').value==='strict'||($('mode').value==='auto'&&verified.length>0)
  const list=strict?verified:all
@@ -55,6 +39,9 @@ function showDeals(){
    }
    add(card,'small',x.source+' · '+tw(x.t))
    add(card,'h2',titleOf(x.id))
+   const use=analysis.uses[x.id]
+   if(use?.task)add(card,'button',use.task+' 個任務需要','usage').onclick=()=>goAnalysis('task',false,x.id)
+   if(use?.craft)add(card,'button',use.craft+' 個配方使用','usage').onclick=()=>goAnalysis('craft',false,x.id)
    const age=Math.floor((Date.now()-x.t)/60000)
    add(card,'div',age>=15?'報價已過 '+age+' 分鐘，先確認掛單':'請先確認首檔仍在','age')
    add(card,'div','預估淨利 · 扣費後','caption')
@@ -81,12 +68,12 @@ function showDeals(){
  $('expand').hidden=list.length<=visible
 }
 function switchTab(id){
- for(const tab of ['home','compare','upload']){
+ for(const tab of ['home','research','compare','upload']){
    $(tab).hidden=tab!==id
    $('go-'+tab).setAttribute('aria-pressed',String(tab===id))
  }
  window.scrollTo(0,0)
 }
-for(const id of ['home','compare','upload'])$('go-'+id).onclick=()=>switchTab(id)
+for(const id of ['home','research','compare','upload'])$('go-'+id).onclick=()=>{switchTab(id);if(id==='research')renderAnalysis()}
 for(const id of ['rank','budget','mode'])$(id).onchange=()=>{visible=6;showDeals()}
 $('expand').onclick=()=>{visible+=6;showDeals()}

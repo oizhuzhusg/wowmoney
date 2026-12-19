@@ -1,5 +1,6 @@
 from datetime import date,datetime,timezone,timedelta
 from snapshot import summary
+from opportunities import inputs
 import hashlib,json,sqlite3,time,re,os,threading,sys
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -19,7 +20,7 @@ def market(offline=False):
         names=slots/'names.json'
         catalog=json.loads(names.read_text()) if names.exists() else {}
         seed={} if offline else summary(slots)
-        return dict(stamps=[x[0] for x in stamps],prices=prices,depth=depth,names=catalog,seed=seed)
+        return dict(stamps=[x[0] for x in stamps],prices=prices,depth=depth,names=catalog,seed=seed,**inputs(catalog))
 
 def check(ok):
     if not ok:raise ValueError()
@@ -50,7 +51,7 @@ def validate(obj):
                 last=a
 
 def page(offline=False):
-    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market(offline),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+';').replace('/*DEALS*/',(ROOT/'deals.js').read_text()).replace('/*IMPORT*/',(ROOT/'import.js').read_text())
+    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market(offline),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+';').replace('/*ANALYSIS*/',(ROOT/'analysis.js').read_text()).replace('/*DEALS*/',(ROOT/'deals.js').read_text()).replace('/*IMPORT*/',(ROOT/'import.js').read_text())
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,data,mime='application/json'):

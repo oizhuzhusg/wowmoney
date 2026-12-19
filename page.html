@@ -26,19 +26,49 @@ summary{cursor:pointer;color:#edc17a}
 #rows td:first-child{white-space:normal;min-width:130px;font-weight:bold;max-width:300px}
 #rows small{display:block;color:#a6b9d0;font-weight:normal}
 @media(max-width:600px){nav button,select{font-size:14px;padding:8px}.controls{gap:6px}body{padding:18px 12px}#score{font-size:14px}}
+
+#paths{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}
+#paths button{min-width:0;text-align:left}
+#paths small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;align-items:start}
+#results section{margin:0;padding:18px;min-width:0;overflow-wrap:anywhere}
+#results h2{font-size:19px}
+#results .profit,#results .muted{display:block;font-size:17px;margin-top:10px}
+#results .muted{color:#bac8d7}
+#results p{font-size:14px;margin:6px 0}
+#results .pair strong{flex-shrink:0}
+#results details small{color:#9caec7}
+.controls{align-items:center}
+.controls label{margin:0}
+#batch{width:85px}
+#nextResults{margin-top:18px}
+.usage{font-size:13px;padding:4px 9px;margin:6px 6px 0 0;color:#efcc94}
+@media(max-width:760px){#paths{grid-template-columns:repeat(2,minmax(0,1fr))}#paths button{padding:9px}nav{gap:3px}}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟</span></header>
-<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-compare">行情比價</button><button id="go-upload">匯入掃描</button></nav>
+<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-compare">行情比價</button><button id="go-upload">匯入掃描</button></nav>
 <main id="home">
 <header><h1>今日撿漏</h1><span id="score" role="status"></span></header>
+<div id="paths"></div>
 <div class="controls">
-<select id="budget" aria-label="每筆本金"><option value="100000">每筆 10 金內</option><option value="10000">1 金內</option><option value="50000">5 金內</option><option value="0">不限本金</option></select>
+<select id="budget" aria-label="每筆本金"><option value="100000">價差 10 金內</option><option value="10000">1 金內</option><option value="50000">5 金內</option><option value="0">不限本金</option></select>
 <select id="rank" aria-label="排序"><option value="profit">淨利最高</option><option value="roi">報酬率最高</option><option value="cost">本金最低</option></select>
 <select id="mode" aria-label="篩選"><option value="auto">優先交叉比價</option><option value="strict">只看交叉比價</option><option value="all">全部價差</option></select>
 </div>
-<p>先確認首檔仍在。估算假設買完首檔並全部售出，已扣 5% 手續費，未計流標押金。</p>
+<p>已排除疑似誘單。先確認首檔仍在。估算假設買完首檔並全部售出，已扣 5% 手續費，未計流標押金。</p>
 <div id="ideas"></div><button id="expand">再看 6 筆 ↓</button>
 <details><summary>如何篩選撿漏機會？</summary><p>非武器與護甲，次檔至少貴 15%，第三檔與次檔價差不超過 15%，後兩檔總量至少等於首檔。轉售參考取次檔減 1 銅與過去 14 天每日低價中位數的較低者。歷史不足 3 天時只用次檔。最低淨利 1 銀，報酬率上限 120%。交叉比價另需同日 Auctionator 報價一致與至少 3 天歷史。掛單不代表成交。</p></details>
+</main>
+<main id="research" hidden>
+<header><h1>賺金分析</h1><span id="stats"></span></header>
+<div class="controls">
+<select id="category" aria-label="分析方式"><option value="craft">專業製作</option><option value="green">綠裝分解</option><option value="task">任務需求</option><option value="risk">異常低價</option></select>
+<select id="profession" aria-label="專業"></select>
+<input type="search" id="query" placeholder="物品、材料、任務或 ID" aria-label="查詢分析">
+<select id="order" aria-label="分析排序"><option value="profit">淨利優先</option><option value="roi">報酬率優先</option><option value="cost">低本金優先</option></select>
+<label id="batchLabel">製作 <input id="batch" type="number" value="1" min="1" max="999"> 次</label>
+<label id="positiveLabel"><input type="checkbox" id="positive"> 只看候選</label></div>
+<p id="method"></p><div id="results"></div><button id="nextResults">再看 12 筆</button>
 </main>
 <section id="upload" hidden><small>01　遊戲掃描</small><h1>匯入拍賣行行情</h1>
 <p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
@@ -63,9 +93,10 @@ const $=id=>document.getElementById(id)
 const tw=t=>new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})
 const amount=o=>Object.keys(o||{}).length
 let saved={},pending={},key='',limit=30,seq=0
+/*ANALYSIS*/
 /*DEALS*/
-function draw(){
- showDeals()
+function draw(refresh=true){
+ if(refresh){updateAnalysis();showDeals()}
  const sources=amount(saved)?saved:market.seed
  const ids=new Set([...Object.keys(sources.DF||{}),...Object.keys(sources.AU||{})])
  $('count').textContent=ids.size?(ids.size+(amount(saved)?' 種已匯入':' 種初始掃描比價（區域碼 2 待核對）')):'官方行情'
@@ -97,8 +128,16 @@ function draw(){
    const cell=row.insertCell()
    cell.textContent=titleOf(x.id)
    const code=document.createElement('small')
-   code.textContent='#'+x.id
+   const usage=analysis.uses[x.id]
+   code.textContent='#'+x.id+(usage?.task?' · 任務 × '+usage.task:'')+(usage?.craft?' · 配方 × '+usage.craft:'')+(market.de[x.id]?' · 可查分解':'')
    cell.append(code)
+   const links=[['task',usage?.task,'任務'],['craft',usage?.craft,'用途'],['green',market.de[x.id],'分解']]
+   for(const [kind,ok,text] of links)if(ok){
+     const btn=document.createElement('button')
+     btn.className='usage';btn.textContent=text
+     btn.onclick=()=>goAnalysis(kind,false,x.id)
+     cell.append(btn)
+   }
    for(const v of [x.base,x.p,x.diff==null?'—':x.diff.toFixed(1)+'%',x.info])row.insertCell().textContent=typeof v==='number'?v.toLocaleString('zh-TW'):v??'—'
  }
  if(!list.length){const empty=$('rows').insertRow().insertCell();empty.colSpan=5;empty.textContent='沒有符合的物品，請換個名稱或編號。'}
@@ -158,9 +197,9 @@ async function sync(method){
 }
 $('send').onclick=()=>sync('POST')
 $('erase').onclick=()=>{if(confirm('確定清除已儲存的插件報價？'))sync('DELETE')}
-$('unknown').onchange=$('filter').oninput=()=>{limit=30;draw()}
-$('more').onclick=()=>{limit+=30;draw()}
-showDeals()
+$('unknown').onchange=$('filter').oninput=()=>{limit=30;draw(false)}
+$('more').onclick=()=>{limit+=30;draw(false)}
+updateAnalysis();showDeals()
 sync('GET')
 if(!offline)setInterval(async()=>{try{const res=await fetch('./market.json');if(res.ok){Object.assign(market,await res.json());draw()}}catch{}},60000)
 </script></html>
