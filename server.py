@@ -1,5 +1,6 @@
 from datetime import date,datetime,timezone,timedelta
 from snapshot import summary
+from daily import daily_lows
 from activity import inventory_activity
 from opportunities import inputs
 import hashlib,json,sqlite3,time,re,os,threading,sys
@@ -13,10 +14,11 @@ lock=threading.Lock()
 
 def house(db):
     if not db.exists():
-        return dict(stamps=[],prices={},depth={},activity={},history=[])
+        return dict(stamps=[],prices={},depth={},activity={},history=[],daily={})
 
     with sqlite3.connect(db) as c:
-        stamps=c.execute('select modified from checks order by checked desc limit 2').fetchall()
+        c.execute("BEGIN")
+        stamps=c.execute('select modified,checked from checks order by checked desc limit 2').fetchall()
         data=c.execute('''select item,min(lowest_copper),sum(quantity) from prices
         join (select kind,max(checked) checked from prices group by kind) using(kind,checked) group by item''')
         prices={i:[p,q] for i,p,q in data}
@@ -30,6 +32,7 @@ def house(db):
         """,(since,)):
             history.setdefault(stamp,{})[item]=low
         return dict(stamps=[x[0] for x in stamps],prices=prices,depth=depth,
+                    daily=daily_lows(db,stamps[0][1]) if stamps else {},
                     activity=inventory_activity(c),history=list(history.items())[:48])
 
 def market(offline=False):
@@ -52,7 +55,7 @@ def validate(obj):
             t,p,levels=row[:3]
             if len(row)==4:
                 history=row[3]
-                check(type(history)==dict and len(history)<=16)
+                check(type(history)==dict and len(history)<=31)
                 for day,low in history.items():
                     check(re.fullmatch('[0-9]{1,5}',day) and type(low) in (int,float) and 0<low<1e13)
             if source=='AU' and type(t)==str:

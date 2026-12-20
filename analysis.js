@@ -1,3 +1,29 @@
+function priceHistory(day,official={},auctionator={}){
+ const lows=[],week=[]
+ let officialDays=0
+ for(let i=day-30;i<day;i++){
+   const low=official[i]??auctionator[i]
+   if(!(low>0))continue
+   if(official[i]>0)officialDays++
+   lows.push(low)
+   if(i>=day-7)week.push(low)
+ }
+ function median(values,min){
+   if(values.length<min)return null
+   values.sort((a,b)=>a-b)
+   const mid=Math.floor(values.length/2)
+   return values.length%2?values[mid]:(values[mid-1]+values[mid])/2
+ }
+ return {samples:lows.length,officialDays,ref:median(lows,7),weekDays:week.length,weekRef:median(week,4)}
+}
+
+function priceContext(row){
+ if(!row.ref)return '歷史不足 · '+row.samples+'/7 天，僅看掛單'
+ const delta=(row.p/row.ref-1)*100
+ const label=Math.abs(delta)<.05?'持平':(delta<0?'低 ':'高 ')+Math.abs(delta).toFixed(1)+'%'
+ return '比近 30 天日低中位價'+label+' · '+row.samples+' 天樣本'
+}
+
 // One order book per item. A reference quote alone is never executable inventory.
 function quoteBook(m,saved){
  const stamp=Math.max(...m.stamps.map(Date.parse))
@@ -10,11 +36,8 @@ function quoteBook(m,saved){
    const t=local?scan[0]*1000:stamp
    const source=local?(saved.DF?'副本手冊':'副本手冊 · 初始掃描'):'暴雪官方'
    const day=Math.floor((t/1000-1577808000)/86400)
-   const quote=au[id],daily=quote?.[3]||{},lows=[]
-   for(let i=day-14;i<day;i++)if(daily[i]>0)lows.push(daily[i])
-   lows.sort((a,b)=>a-b)
-   const samples=lows.length
-   const ref=samples>=3?(lows[Math.floor((samples-1)/2)]+lows[Math.floor(samples/2)])/2:null
+   const quote=au[id]
+   const history=priceHistory(day,m.daily?.[id],quote?.[3])
    const [[p,n]]=levels
    const matched=quote?.[1]===p&&(typeof quote[0]==='number'?Math.floor((quote[0]-1577808000)/86400)===day:quote[0]===new Date(t+28800000).toISOString().slice(0,10))
    const qty=local?levels.reduce((sum,x)=>sum+x[1],0):m.prices[id]?.[1]||n
@@ -24,7 +47,7 @@ function quoteBook(m,saved){
      if(head>0.05*qty)break
      if(qty>=5&&levels[i][0]<=levels[i+1][0]*0.6){risk=true;break}
    }
-   book[id]={id,p,n,qty,t,source,levels,samples,ref,matched,risk}
+   book[id]={id,p,n,qty,t,source,levels,...history,matched,risk}
  }
  return book
 }
@@ -128,7 +151,7 @@ const labels={craft:'專業製作',green:'綠裝分解',task:'任務需求',risk
 const tips={
  craft:'按逐檔報價買足材料，成品以最低掛單和歷史日低中位價的較低者估售，扣 5% 手續費。僅計固定產量，技能篩選只看已核對門檻，不代表已學會。未計商店替代價格、訓練費、圖樣費、冷卻與綁定。缺報價或數量不足時不計淨利。',
  green:'按經典版 cMaNGOS 機率試算單件分解，非永恆實測。材料取最低掛單和歷史日低中位價的較低者估售，扣 5% 費用。期望值高於買入及賣店才列為候選。購買前請確認裝備可分解。',
- task:'聯盟任務範例，非完整任務庫。單價低於前 14 天每日低價中位數至少 15%，且買足該材料後按中位價轉售仍有淨利才列為候選。任務需求不保證有人購買。',
+ task:'聯盟任務範例，非完整任務庫。單價低於前 30 天（至少 7 天有資料）每日低價中位數至少 15%，且買足該材料後按中位價轉售仍有淨利才列為候選。任務需求不保證有人購買。',
  risk:'前 5 檔內，低價部分不超過總量 5%，且價格不超過下一檔的 60%。這些可能是誘單或零星急售，已排除於首頁推薦。'
 }
 let category='craft',resultLimit=12,analysis,book

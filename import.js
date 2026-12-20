@@ -135,7 +135,7 @@ function parseScan(db,official={}){
    if(rows[k]){
      const daily={}
      const today=Math.floor((Date.now()/1000-1577808000)/86400)
-     for(let d=today-14;d<=today;d++){
+     for(let d=today-30;d<=today;d++){
        const low=item.l?.[d]??item.h?.[d]
        if(valid(low))daily[d]=low
      }

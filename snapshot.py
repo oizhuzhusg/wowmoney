@@ -16,6 +16,6 @@ def summary(folder):
         out['DF'][k]=[df['t'],levels[0][0],levels[:6]]
         a=au.get(k,{})
         if str(day) not in a.get('h',{}):continue
-        history={i:a['l'].get(str(i),a['h'][str(i)]) for i in range(day-14,day+1) if str(i) in a['h']}
+        history={i:a['l'].get(str(i),a['h'][str(i)]) for i in range(day-30,day+1) if str(i) in a['h']}
         out['AU'][k]=[(date(2020,1,1)+timedelta(days=day)).isoformat(),a['m'],[],history]
     return out

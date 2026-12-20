@@ -14,6 +14,18 @@ async function test(b,width,offline){
  const card=p.locator('#ideas section').first()
  await card.waitFor()
  assert.equal(await p.inputValue('#rank'),'demand')
+ const historyCheck=await p.evaluate(()=>{
+   const official={70:10,93:20,94:30,95:40,96:50,97:60,100:1}
+   const few=priceHistory(100,official,{69:1,95:1,100:1})
+   const full=priceHistory(100,official,{69:1,95:1,98:70,100:1})
+   return [few.samples,few.ref,full.samples,full.ref,full.weekRef,full.officialDays]
+ })
+ assert.deepEqual(historyCheck,[6,null,7,40,45,6])
+ assert.match(await card.innerText(),/歷史不足|天樣本/)
+ await p.check('#belowMedian')
+ for(const text of await p.locator('#ideas section').allInnerTexts())assert.match(text,/中位價低/)
+ await p.uncheck('#belowMedian')
+
  assert.match(await card.innerText(),/在售量|快照不足/)
  const demandOrder=await p.evaluate(()=>{
    const m={names:{1:['圖樣：測試',9],2:['藥水',0],3:['布',7],4:['工匠令狀：測試',0]},activity:{1:[50,2,2],2:[12,1,2],3:[4,1,2]}}
@@ -38,6 +50,8 @@ async function test(b,width,offline){
  await p.selectOption('#rank','cost')
  await p.selectOption('#budget','0')
  await card.locator('summary').click()
+ assert.match(await card.innerText(),/近 7 天日低中位價/)
+ assert.match(await card.innerText(),/近 30 天日低中位價/)
  const title=await card.locator('h2').innerText()
  await card.locator('details button').click()
  assert((await p.innerText('#rows')).includes(title))

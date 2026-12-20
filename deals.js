@@ -43,6 +43,7 @@ function titleOf(id){
 let visible=6
 function showDeals(){
  const all=findDeals(market,book,+$('budget').value,$('rank').value,analysis.uses)
+   .filter(x=>!$('belowMedian').checked||x.ref&&x.p<x.ref)
    .filter(x=>!$('repeat').checked||x.demand.repeat)
  const verified=all.filter(x=>x.confirmed)
  const strict=$('mode').value==='strict'||($('mode').value==='auto'&&verified.length>0)
@@ -58,6 +59,7 @@ function showDeals(){
    }
    add(card,'small',x.source+' · '+tw(x.t))
    add(card,'h2',titleOf(x.id))
+   add(card,'div',priceContext(x),x.ref?'caption':'age')
    const d=x.demand
    add(card,'div',d.type+' · '+(d.intervals?(d.units?'在售量累減 '+d.units+' 件':'未觀察到在售量下降'):'快照不足'), 'demand')
    const use=analysis.uses[x.id]
@@ -80,7 +82,9 @@ function showDeals(){
    x.levels.slice(0,4).forEach(([p,n],i)=>pair(more,'第 '+(i+1)+' 檔',coins(p)+' × '+n))
    pair(more,'近 24 小時可比區間',d.intervals+' 段 · 下降 '+d.declines+' 段')
    add(more,'p','累減只加總各段在售量的降幅，撤單與到期也會造成下降，補貨則可能掩蓋成交。')
-   pair(more,'日低中位價',x.ref?coins(x.ref)+' · '+x.samples+' 天':'不足 3 天')
+   pair(more,'近 30 天日低中位價',cash(x.ref))
+   pair(more,'近 7 天日低中位價',cash(x.weekRef)+' · '+x.weekDays+' 天')
+   add(more,'p','前 30 天有 '+x.samples+' 天報價，官方 '+x.officialDays+' 天，Auctionator 補 '+(x.samples-x.officialDays)+' 天。')
    add(more,'p',x.matched?'Auctionator 同日最低報價一致。':'缺同日相符的 Auctionator 報價。')
    add(more,'button','查看行情  #'+x.id).onclick=()=>{
      $('filter').value=x.id;limit=30;$('house').value='A';switchTab('compare');draw()
@@ -99,5 +103,5 @@ function switchTab(id){
  window.scrollTo(0,0)
 }
 for(const id of ['home','research','compare','cross','upload'])$('go-'+id).onclick=()=>{switchTab(id);if(id==='research')renderAnalysis()}
-for(const id of ['rank','budget','mode','repeat'])$(id).onchange=()=>{visible=6;showDeals()}
+for(const id of ['rank','budget','mode','repeat','belowMedian'])$(id).onchange=()=>{visible=6;showDeals()}
 $('expand').onclick=()=>{visible+=6;showDeals()}
