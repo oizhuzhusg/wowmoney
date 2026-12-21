@@ -56,6 +56,12 @@ summary{cursor:pointer;color:#edc17a}
 #vendorMore{margin-top:12px}
 #paths{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}
 @media(max-width:760px){#paths{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#cycles,#trialQty{width:80px}
+.model{border-left:2px solid #52cda4;background:#0b1625;padding:5px 10px 12px;margin:12px 0}
+dialog{color:inherit;background:#131f30;border:1px solid #455773;border-radius:14px;width:min(520px,94vw);padding:20px}
+dialog::backdrop{background:#050810cc}
+dialog select{max-width:100%}
+#trialStats{white-space:pre-line;color:#91dfcc}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟角色</span></header>
 <nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-upload">匯入掃描</button></nav>
@@ -86,7 +92,7 @@ summary{cursor:pointer;color:#edc17a}
 <main id="research" hidden>
 <header><h1>賺金分析</h1><span id="stats"></span></header>
 <div class="controls">
-<select id="category" aria-label="分析方式"><option value="craft">專業製作</option><option value="salvage">製作後分解</option><option value="green">綠裝分解</option><option value="task">任務需求</option><option value="risk">異常低價</option></select>
+<select id="category" aria-label="分析方式"><option value="craft">專業製作</option><option value="salvage">製作後分解</option><option value="essence">精華轉換</option><option value="green">綠裝分解</option><option value="task">任務需求</option><option value="risk">異常低價</option></select>
 <select id="profession" aria-label="專業"></select>
 <input type="search" id="query" placeholder="物品、材料、任務或 ID" aria-label="查詢分析">
 <select id="order" aria-label="分析排序"><option value="profit">淨利優先</option><option value="roi">報酬率優先</option><option value="cost">低本金優先</option></select>
@@ -94,6 +100,9 @@ summary{cursor:pointer;color:#edc17a}
 <select id="routeType" aria-label="學習來源"><option value="">全部取得方式</option><option value="trainer">專業訓練師</option><option value="starter">自動學會</option><option value="recipes">使用圖樣／配方</option><option value="vendor">商人</option><option value="drop">掉落</option><option value="quest">任務</option><option value="unknown">資料待核對</option></select>
 <label id="craftGoldLabel">可用本金（金） <input id="craftGold" type="number" min="0" max="999999" step="0.01" value="10"></label>
 <label id="batchLabel">製作 <input id="batch" type="number" value="1" min="1" max="999"> 次</label>
+<label id="cyclesLabel" hidden>轉換組數 <input type="number" id="cycles" min="1" max="999" value="1"></label>
+<select id="deFilter" aria-label="比較分解收益" hidden><option value="">全部試算</option><option value="buffer">產物跌價 10% 仍不虧的候選</option><option value="disagreement">兩套模型盈虧不同</option><option value="needsConversion">保守估算須轉換才賺</option></select>
+<button id="trials" hidden>實測紀錄</button>
 <label id="positiveLabel"><input type="checkbox" id="positive"> 只看候選</label></div>
 <p id="method"></p><div id="results"></div><button id="nextResults">再看 12 筆</button>
 </main>
@@ -126,6 +135,18 @@ summary{cursor:pointer;color:#edc17a}
 <article><table><thead><tr><th>物品名稱</th><th>官方低價</th><th>掃描單價</th><th>價差</th><th>來源與台北時間</th></tr></thead><tbody id="rows"></tbody></table></article>
 <button id="more">更多行情</button>
 </div><footer><small>† 經典版同 ID 繁中對照，永恆名稱待核對。比價表單位為銅幣　·　官方資料來自 Blizzard Game Data API</small></footer>
+<dialog id="trialDialog" aria-labelledby="trialTitle">
+<header><h2 id="trialTitle">分解實測紀錄</h2><button id="trialClose">關閉</button></header>
+<p>每次分解記一筆，輸入實際取得的數量。僅存在本機瀏覽器，不上傳、不改動模型。清除網站資料前請先匯出。</p>
+<label>裝備 <select id="trialItem"></select></label>
+<form id="trialForm">
+<label>實際產物 <select id="trialDrop"></select></label>
+<label>數量 <input type="number" id="trialQty" min="1" max="999" value="1" required></label>
+<button>新增一筆</button>
+</form>
+<p id="trialStats" role="status"></p>
+<button id="trialUndo">撤銷本件最近一筆</button> <button id="trialExport">匯出全部 CSV</button>
+</dialog>
 <script>
 /*BOOT*/
 /*IMPORT*/
@@ -133,6 +154,7 @@ const $=id=>document.getElementById(id)
 const tw=t=>new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})
 const amount=o=>Object.keys(o||{}).length
 let saved={},pending={},key='',limit=30,seq=0
+/*ENCHANTING*/
 /*ANALYSIS*/
 /*DEALS*/
 /*CROSS*/
@@ -262,6 +284,13 @@ $('unknown').onchange=$('filter').oninput=()=>{limit=30;draw(false)}
 $('more').onclick=()=>{limit+=30;draw(false)}
 updateAnalysis();showDeals();showVendor()
 function openRecipe(){
+ if(location.hash==='#buffer'){
+   goAnalysis('salvage')
+   $('deFilter').value='buffer'
+   renderAnalysis()
+   return
+ }
+ if(location.hash==='#essence')return goAnalysis('essence')
  if(location.hash==='#salvage')return goAnalysis('salvage',analysis.salvage.some(x=>x.good))
  if(location.hash==='#vendor'){
    switchTab('home');$('vendor').open=true;return

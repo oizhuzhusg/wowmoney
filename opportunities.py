@@ -41,7 +41,8 @@ def inputs(names):
     outputs={}
     if de.exists():
         data=json.loads(de.read_text())
-        exclude=set(data['excluded'])
+        # Additional wands flagged by Forever Goldmaker. Omit pending game verification.
+        exclude=set(data['excluded']) | {11287,11288,11289,11290,217287,249237}
         for k,x in names.items():
             if not x or len(x)<8 or x[1] not in (2,4) or x[5]=='THROWN' or x[4]!='UNCOMMON' or not x[7] or not x[3] or int(k) in exclude:continue
             kind='w' if x[1]==2 or x[5] in ('SHIELD','HOLDABLE') else 'a'

@@ -73,7 +73,7 @@ def validate(obj):
                 last=a
 
 def page(offline=False):
-    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market(offline),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+';').replace('/*ANALYSIS*/',(ROOT/'analysis.js').read_text()).replace('/*DEALS*/',(ROOT/'deals.js').read_text()).replace('/*VENDOR*/',(ROOT/'vendor.js').read_text()).replace('/*CROSS*/',(ROOT/'cross.js').read_text()).replace('/*IMPORT*/',(ROOT/'import.js').read_text())
+    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market(offline),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+';').replace('/*ENCHANTING*/',(ROOT/'enchanting.js').read_text()).replace('/*ANALYSIS*/',(ROOT/'analysis.js').read_text()).replace('/*DEALS*/',(ROOT/'deals.js').read_text()).replace('/*VENDOR*/',(ROOT/'vendor.js').read_text()).replace('/*CROSS*/',(ROOT/'cross.js').read_text()).replace('/*IMPORT*/',(ROOT/'import.js').read_text())
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,data,mime='application/json'):
