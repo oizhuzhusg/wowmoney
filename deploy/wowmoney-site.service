@@ -1,0 +1,20 @@
+[Unit]
+Description=Private WoWMoney site on loopback
+After=network.target
+
+[Service]
+User=wowmoney
+Group=wowmoney
+WorkingDirectory=/var/lib/wowmoney/app
+ExecStart=/usr/bin/python3 -B server.py --local
+Restart=on-failure
+RestartSec=10s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wowmoney
+
+[Install]
+WantedBy=multi-user.target

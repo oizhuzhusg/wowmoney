@@ -185,7 +185,16 @@ function renderLedger(){
    }
  }
 }
+function feedStatus(house,frozen,now){
+ if(!house.checked)return '等待首次採集'
+ const minutes=Math.max(0,Math.floor((now-Date.parse(house.checked))/60000))
+ const status=frozen?'離線快照':minutes>=35?'採集可能中斷 · '+minutes+' 分鐘前檢查':'最近檢查 '+tw(Date.parse(house.checked))
+ const published=Math.min(...house.stamps.map(Date.parse))
+ return status+' · 暴雪報價 '+(Number.isFinite(published)?tw(published):'時間不明')+'（台北）'
+}
 function refreshTracker(){
+ $('feedStatus').textContent='聯盟 · '+feedStatus(market,offline,Date.now())
+ $('feedStatus').className=!offline&&(!market.checked||Date.now()-Date.parse(market.checked)>=2100000)?'age':'caption'
  otherBook=quoteBook(market.neutral,neutralFiles())
  renderWatch()
  if(!$('track').hidden)renderTracker(false)

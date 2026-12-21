@@ -11,6 +11,8 @@ async function test(b,width,offline){
  await p.goto('http://127.0.0.1:3000/'+(offline?'export':''))
  assert.equal(await p.innerText('#home h1'),'今日撿漏')
  assert(await p.isHidden('#files'))
+ assert.match(await p.innerText('#feedStatus'),offline?/離線快照/:/最近檢查|採集可能中斷/)
+ assert(await p.evaluate(()=>feedStatus({checked:'2026-01-01',stamps:['2026-01-01']},false,Date.parse('2026-01-01T01:00Z')).includes('採集可能中斷')))
  const card=p.locator('#ideas section').first()
  await card.waitFor()
  assert.equal(await p.inputValue('#rank'),'demand')

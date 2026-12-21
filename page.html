@@ -80,6 +80,7 @@ dialog select{max-width:100%}
 <nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
 <main id="home">
 <header><h1>今日撿漏</h1><span id="score" role="status"></span></header>
+<div id="feedStatus" class="caption"></div>
 <button hidden id="alertBanner"></button>
 <details id="vendor">
 <summary id="vendorSummary">賣店撿漏</summary>
@@ -185,7 +186,7 @@ function draw(refresh=true){
  const ids=new Set([...Object.keys(sources.DF||{}),...Object.keys(sources.AU||{})])
  $('count').textContent=ids.size?(ids.size+(uploaded?' 種已匯入':' 種初始掃描比價')):'官方行情'
  $('erase').hidden=!amount(saved)
- $('stamp').textContent='官方行情 '+amount(m.prices)+' 種 · '+(m.stamps.length?tw(Date.parse(m.stamps[0]))+' 台北時間':'尚無快照')+(offline?' · 離線快照':'')
+ $('stamp').textContent=feedStatus(m,offline,Date.now())+' · '+amount(m.prices)+' 種'
  const list=[]
  let missing=0
  for(const id of new Set([...ids,...Object.keys(m.prices)])){
@@ -302,7 +303,7 @@ $('send').onclick=()=>sync('POST')
 $('erase').onclick=()=>{if(confirm('確定清除已儲存的插件報價？'))sync('DELETE')}
 $('unknown').onchange=$('filter').oninput=()=>{limit=30;draw(false)}
 $('more').onclick=()=>{limit+=30;draw(false)}
-updateAnalysis();showDeals();showVendor()
+updateAnalysis();showDeals();showVendor();refreshTracker()
 function openRecipe(){
  if(location.hash==='#track')return switchTab('track')
  if(location.hash==='#buffer'){
@@ -325,5 +326,16 @@ function openRecipe(){
 window.addEventListener('hashchange',openRecipe)
 openRecipe()
 sync('GET')
-if(!offline)setInterval(async()=>{try{const res=await fetch('./market.json');if(res.ok){Object.assign(market,await res.json());draw()}}catch{}},60000)
+async function refreshMarket(){
+ try{
+   const res=await fetch('./market.json',{signal:AbortSignal.timeout(30000)})
+   if(!res.ok)throw Error()
+   Object.assign(market,await res.json())
+   draw()
+ }catch{
+   $('feedStatus').className='age'
+   $('feedStatus').textContent='網站同步失敗，暫用上次行情 · '+feedStatus(market,false,Date.now())
+ }
+}
+if(!offline)setInterval(refreshMarket,60000)
 </script></html>

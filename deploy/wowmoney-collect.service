@@ -1,0 +1,19 @@
+[Unit]
+Description=Collect WoW Forever Taiwan PvE Alliance and Blackwater snapshots
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=wowmoney
+Group=wowmoney
+WorkingDirectory=/var/lib/wowmoney/app
+EnvironmentFile=/etc/wowmoney/collector.env
+ExecStart=/usr/bin/python3 -B collect.py
+TimeoutStartSec=30min
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wowmoney

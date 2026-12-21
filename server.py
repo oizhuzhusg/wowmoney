@@ -14,11 +14,15 @@ slots.mkdir(exist_ok=True,mode=0o700)
 lock=threading.Lock()
 
 def house(db):
+    empty=dict(stamps=[],prices={},depth={},activity={},history=[],daily={},checked=None,flow={})
     if not db.exists():
-        return dict(stamps=[],prices={},depth={},activity={},history=[],daily={})
+        return empty
 
     with sqlite3.connect(db) as c:
         c.execute("BEGIN")
+        tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if not {'checks','prices','depth'} <= tables:
+            return empty
         stamps=c.execute('select modified,checked from checks order by checked desc limit 2').fetchall()
         data=c.execute('''select item,min(lowest_copper),sum(quantity) from prices
         join (select kind,max(checked) checked from prices group by kind) using(kind,checked) group by item''')
@@ -32,7 +36,7 @@ def house(db):
             WHERE checked>=? GROUP BY checked,kind,item ORDER BY checked DESC
         """,(since,)):
             history.setdefault(stamp,{})[item]=low
-        return dict(stamps=[x[0] for x in stamps],prices=prices,depth=depth,
+        return dict(stamps=[x[0] for x in stamps],checked=stamps[0][1] if stamps else None,prices=prices,depth=depth,
                     daily=daily_lows(db,stamps[0][1]) if stamps else {},
                     flow=recent_flow(c,time.time()),activity=inventory_activity(c),history=list(history.items())[:48])
 
@@ -124,4 +128,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=='__main__':
     if '--export' in sys.argv:(ROOT/'index.html').write_text(page(True))
-    else:ThreadingHTTPServer(('0.0.0.0',3000),Handler).serve_forever()
+    else:
+        host='127.0.0.1' if '--local' in sys.argv else '0.0.0.0'
+        ThreadingHTTPServer((host,3000),Handler).serve_forever()

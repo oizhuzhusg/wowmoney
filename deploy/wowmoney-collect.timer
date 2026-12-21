@@ -1,0 +1,12 @@
+[Unit]
+Description=Check WoW Forever Taiwan prices every quarter hour
+
+[Timer]
+OnBootSec=1min
+OnCalendar=*-*-* *:02,17,32,47:00
+AccuracySec=15s
+Persistent=yes
+Unit=wowmoney-collect.service
+
+[Install]
+WantedBy=timers.target
