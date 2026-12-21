@@ -8,9 +8,13 @@
 
 另一終端執行 python3 server.py，僅用於受驗證的私人 HTTP 預覽 3000。資料庫位於 ../tw-normal-alliance.sqlite，名稱和備份在 cache/。重新建立環境後，官方行情可重新抓取，個人存檔需由「匯入掃描」再次選取，伺服器只接收數字行情與日期。私人部署可讀取原有 AU.data 及 DF.data 初始比價快取，這份摘要對所有能訪問這個私人預覽的人可見，與個別瀏覽器的備份分開，不會包含在離線匯出。勿公開此開發伺服器。原始插件檔、備份與金鑰不進 Git。
 
-## Windows 插件同步
+## Windows 手動匯入
 
-1. 用新版 Chrome 或 Edge 在獨立分頁開啟私人 HTTPS 網站的 `#upload`。點「選擇檔案同步」選取一或兩個插件存檔，或點「選擇資料夾」，授予 `WTF\Account\帳號\SavedVariables` 唯讀權限。
+在 `#upload` 將一或兩個 .lua 存檔從檔案總管拖到虛線框，或使用框內的一般選檔按鈕。核對市場後勾選確認並上傳。這條路徑不呼叫自動同步的檔案系統選擇器。若遇到 system files 限制，可將存檔複製到「文件」內的新資料夾，再拖入副本。每次重新掃描及 /reload 後需重新匯入。
+
+## Windows 插件同步（選用）
+
+1. 用新版 Chrome 或 Edge 在獨立分頁開啟私人 HTTPS 網站的 `#upload`。展開「進階選用」，點「選擇檔案同步」選取一或兩個插件存檔，或點「選擇資料夾」，授予 `WTF\Account\帳號\SavedVariables` 唯讀權限。
 2. 核對插件、市場、掃描日和筆數，點「確認市場並啟動同步」。只讀取 Auctionator.lua 和 DungeonsForeverProf.lua，原始檔留在本機。超過 24 小時的掃描可用最近 30 天內同一台北日期的官方存檔比對市場，需兩個市場都有資料。
 3. 在遊戲完成掃描後執行 `/reload` 寫入存檔。分頁每 15 秒檢查一次，等檔案穩定才同步，背景分頁可能延遲。市場變更時會暫停，請重新核對。關閉或重新整理分頁後需重新選取。若瀏覽器提示 system files，取消資料夾選擇並改選單檔。若仍被擋，可將存檔複製到「文件」下的新資料夾手動匯入，每次掃描後需重新複製。瀏覽器不支援時可手動選檔匯入。
 
@@ -18,6 +22,12 @@
 
 - `#rare` 比較經典版與 Forever Goldmaker 分解估值。缺少任一適用模型、缺報價或賣店價為零時不列入推薦。購買前請在遊戲確認裝備可分解。
 - `#farm` 可依技能、地區和材料篩選。輸入實際數量、時間與支出，按扣手續費後的估售價與賣店價擇高試算時薪。技能與地區取自經典版參考，收穫只保留在目前分頁。
+
+若遊戲安裝目錄受保護，可在 Windows CMD 將下方來源換成實際帳號存檔目錄，使用內建 robocopy 監看變更。保持 CMD 與網站分頁開啟，在「選擇資料夾」選取 %USERPROFILE%\WoWDataCopy 並確認市場。按 Ctrl+C 停止複製。
+
+```cmd
+robocopy "遊戲目錄\WTF\Account\帳號\SavedVariables" "%USERPROFILE%\WoWDataCopy" Auctionator.lua DungeonsForeverProf.lua /MOT:1 /R:1 /W:1
+```
 
 ## QA
 

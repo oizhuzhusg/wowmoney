@@ -80,6 +80,9 @@ dialog select{max-width:100%}
 #farmCards section{margin:0;min-width:0;padding:16px}
 #farmCards h2{font-size:20px}
 #farmCards .profit{margin:8px 0}
+#dropScan{padding:16px;border:2px dashed #569888;border-radius:12px}
+#dropScan.over{background:#134139}
+#dropScan input{max-width:100%}
 #farmTotal,#watchStatus{color:#91dfcc;overflow-wrap:anywhere}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟角色</span></header>
@@ -145,22 +148,26 @@ dialog select{max-width:100%}
 /*TRACK_HTML*/
 <section id="upload" hidden><small>01　遊戲掃描</small><h1>匯入拍賣行行情</h1>
 <p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
+<div id="dropScan">
+<strong>從檔案總管拖曳 .lua 存檔到這裡</strong>
+<p>或用下方按鈕選檔。只讀取這一次，無需授權資料夾。每次重新掃描後請再次匯入。</p>
+<input id="files" type="file" accept=".lua" multiple aria-label="選取存檔">
+</div>
+<p>若出現「system files」，請將存檔複製到「文件」內的新資料夾，再把副本拖到這裡。</p>
+<label id="verify" hidden><input id="confirm" type="checkbox"> 確認下方每個檔案的市場判定正確</label>
+<p id="status" role="status">讀取中…</p>
+<button id="send" disabled>上傳並重算</button> <button id="erase" hidden>刪除雲端備份</button>
+<p id="privacy">舊存檔比對會先按掃描日期查詢近 30 天官方行情。確認後只傳物品編號、價格、數量與時間（含近 30 日低價）。上傳會取代同一市場、同一插件的備份。刪除瀏覽器備份後，網站仍顯示初始比價資料。請用同一瀏覽器開啟，清除網站資料會失去存取權。</p>
 <details id="watchBox">
-<summary>Windows 自動同步 · Chrome / Edge</summary>
-<p>直接選取一或兩個插件存檔，或選帳號層級的 SavedVariables 資料夾。網站只讀取上面兩個檔名，在瀏覽器解析，確認後自動上傳報價。遊戲掃描後輸入 /reload。分頁開啟時約每 15 秒檢查，背景可能延遲。重新整理或關閉會停止，不會自動在遊戲內掃描。</p>
+<summary>進階選用 · Windows 自動同步 · Chrome / Edge</summary>
+<p>直接選取一或兩個插件存檔，或選帳號層級的 SavedVariables 或 WoWDataCopy 資料夾。網站只讀取上面兩個檔名，在瀏覽器解析，確認後自動上傳報價。遊戲掃描後輸入 /reload。分頁開啟時約每 15 秒檢查，背景可能延遲。重新整理或關閉會停止，不會自動在遊戲內掃描。</p>
 <div class="controls" id="watchActions">
 <button id="watchFiles" disabled>選擇檔案同步</button>
 <button id="watchPick" disabled>選擇資料夾</button><button id="watchStart" hidden>確認市場並啟動同步</button>
 <button id="watchNow" hidden>立即檢查</button><button id="watchStop" hidden>停止同步</button>
 </div>
-<p>看到「system files」？取消資料夾選擇，改用「選擇檔案同步」。若仍被擋，將兩個 .lua 複製到「文件」內的新資料夾，再用下方手動匯入。副本需每次掃描後重新複製。</p>
+<p>若使用 robocopy，請保持 CMD 視窗開啟，按「選擇資料夾」並在路徑列輸入 <code>%USERPROFILE%\WoWDataCopy</code>，核對市場後啟動同步。只會同步初次確認時成功讀取的插件。</p>
 <p id="watchStatus" role="status"></p></details>
-<p>手動匯入</p>
-<input id="files" type="file" accept=".lua" multiple aria-label="選取存檔">
-<label id="verify" hidden><input id="confirm" type="checkbox"> 確認下方每個檔案的市場判定正確</label>
-<p id="status" role="status">讀取中…</p>
-<button id="send" disabled>上傳並重算</button> <button id="erase" hidden>刪除雲端備份</button>
-<p id="privacy">舊存檔比對會先按掃描日期查詢近 30 天官方行情。確認後只傳物品編號、價格、數量與時間（含近 30 日低價）。上傳會取代同一市場、同一插件的備份。刪除瀏覽器備份後，網站仍顯示初始比價資料。請用同一瀏覽器開啟，清除網站資料會失去存取權。</p>
 </section>
 <div id="compare" hidden><header><h2>掃描比價</h2><span id="count"></span></header>
 <select id="house" aria-label="比價市場"><option value="A">聯盟</option><option value="N">黑水（中立）</option></select><p id="stamp"></p>
@@ -275,15 +282,33 @@ function ready(){
  $('send').disabled=!!watcher||!amount(pending)||!$('verify').hidden&&!$('confirm').checked||(!offline&&!key)
 }
 $('confirm').onchange=ready
-$('files').onchange=async()=>{
+$('files').onchange=()=>readScans([...$('files').files])
+const dropScan=$('dropScan')
+dropScan.ondragover=e=>{
+ e.preventDefault()
+ if(!$('files').disabled)dropScan.classList.add('over')
+}
+dropScan.ondragleave=()=>dropScan.classList.remove('over')
+dropScan.ondrop=e=>{
+ e.preventDefault()
+ dropScan.classList.remove('over')
+ if($('files').disabled){
+   if(watcher)$('status').textContent='請先停止同步，再拖放存檔。'
+   return
+ }
+ $('files').value=''
+ readScans([...e.dataTransfer.files])
+}
+async function readScans(files){
  const notes=[]
- const run=++seq,files=[...$('files').files],obj={}
+ const run=++seq,obj={}
  pending={};$('verify').hidden=true;$('confirm').checked=false;ready()
  try{
    ensure(files.length&&files.length<=2&&files.every(f=>f.size<=48*1024*1024),'每次選一至兩個檔案，每個上限 48 MB')
+   ensure(files.every(f=>/\.lua$/i.test(f.name)),'請拖入 .lua 存檔，勿選資料夾或 .bak 備份。')
    $('status').textContent='正在解析…'
    for(const f of files){
-     const result=await f.arrayBuffer()
+     const result=await f.arrayBuffer().catch(()=>{throw Error('無法讀取存檔。請將檔案複製到「文件」內的新資料夾，再拖入副本。')})
      if(run!==seq)return
      const [name,data,note]=await parseScan(lua(new Uint8Array(result)),market)
      if(run!==seq)return
@@ -330,7 +355,7 @@ updateAnalysis();showDeals();showVendor();refreshTracker()
 function openRecipe(){
  if(location.hash==='#rare')return goAnalysis('rare')
  if(location.hash==='#farm')return switchTab('farm')
- if(location.hash==='#upload'){switchTab('upload');$('watchBox').open=true;return}
+ if(location.hash==='#upload'){switchTab('upload');return}
  if(location.hash==='#track')return switchTab('track')
  if(location.hash==='#buffer'){
    goAnalysis('salvage')

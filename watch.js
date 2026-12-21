@@ -42,7 +42,7 @@ async function pickWatch(byFile){
  $('files').value=''
  $('verify').hidden=true
  watchControls()
- watchStatus(byFile?'請選 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。':'請選帳號層級的 SavedVariables 資料夾。')
+ watchStatus(byFile?'請選 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。':'請選帳號層級的 SavedVariables 或 WoWDataCopy 資料夾。')
  try{
    let names=addonFiles
    if(byFile){
@@ -55,7 +55,7 @@ async function pickWatch(byFile){
    }else{
      job.dir=await window.showDirectoryPicker({mode:'read'})
      if(job!==watcher)return
-     ensure(job.dir.name.toLowerCase()==='savedvariables','請選帳號下的 SavedVariables 資料夾。')
+     ensure(['savedvariables','wowdatacopy'].includes(job.dir.name.toLowerCase()),'請選帳號下的 SavedVariables 或 WoWDataCopy 資料夾。')
    }
    job.files=[]
    const skipped=[]

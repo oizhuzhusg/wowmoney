@@ -344,8 +344,18 @@ async function test(b,width,offline){
  await p.setInputFiles('#files',file('DungeonsForeverProf',df.replaceAll('Alliance','Horde')))
  await wait('找不到')
  assert(await p.isDisabled('#send'))
- await p.setInputFiles('#files',[file('Auctionator',au),file('DungeonsForeverProf',df)])
+ const drop=entries=>p.evaluate(entries=>{
+   const dataTransfer=new DataTransfer()
+   for(const [name,body] of entries)dataTransfer.items.add(new File([body],name))
+   $('dropScan').dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}))
+ },entries)
+ await drop([['Auctionator.lua.bak',au]])
+ await wait('勿選')
+ assert(await p.isDisabled('#send'))
+ await drop([['Auctionator.lua',au],['DungeonsForeverProf.lua',df]])
  await wait('Auctionator')
+ assert.match(await p.innerText('#status'),/副本手冊/)
+ assert(await p.isVisible('#verify'))
  assert(await p.isDisabled('#send'))
  await p.check('#confirm')
  await p.click('#send')
@@ -371,7 +381,7 @@ async function test(b,width,offline){
  if(!offline){
    await p.evaluate(([df,au])=>{
      window.mockFolder={version:1,df,au}
-     window.showDirectoryPicker=async()=>({name:'SavedVariables',getFileHandle:async name=>{
+     window.showDirectoryPicker=async()=>({name:mockFolder.name||'SavedVariables',getFileHandle:async name=>{
        if(!['DungeonsForeverProf.lua','Auctionator.lua'].includes(name))throw Error('Unexpected file')
        return {getFile:async()=>new File([name==='Auctionator.lua'?mockFolder.au:mockFolder.df],name,{lastModified:mockFolder.version})}
      }})
@@ -405,6 +415,10 @@ async function test(b,width,offline){
    assert.match(await p.innerText('#watchStatus'),/市場已變更/)
    assert.equal(posts,baseline+1)
    assert(await p.isEnabled('#files'))
+   await p.evaluate(()=>{mockFolder.name='Documents'})
+   await p.click('#watchPick')
+   assert.match(await p.innerText('#watchStatus'),/WoWDataCopy/)
+   await p.evaluate(()=>{mockFolder.name='WoWDataCopy'})
    await p.click('#watchPick')
    await p.waitForSelector('#watchStart')
    await p.click('#watchStop')
@@ -470,7 +484,7 @@ async function test(b,width,offline){
  })
  assert.deepEqual(mature,[[-1,179],[1,160]])
  await p.evaluate(()=>{location.hash='upload'})
- await p.waitForSelector('#watchBox[open]')
+ await p.waitForSelector('#dropScan')
  await p.evaluate(()=>{location.hash='farm'})
  await p.waitForSelector('#farmCards')
  await p.evaluate(()=>{location.hash='rare'})
