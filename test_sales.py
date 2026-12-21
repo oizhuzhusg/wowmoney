@@ -46,3 +46,14 @@ class FlowTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch('opportunities.CACHE', Path(tmp)), patch('opportunities.learning', return_value={}):
             Path(tmp,'de.json').write_text(json.dumps(dict(excluded=[],rules={'a':[[30,1]]},loot={'1':[]})))
             self.assertEqual(list(inputs(names)['de']), ['3'])
+
+    def test_quality_specific_level_limits(self):
+        names={str(i): ['測試',cls,'forever',level,quality,'HEAD',100,True]
+               for i,(cls,level,quality) in enumerate([(4,65,'RARE'),(2,66,'RARE'),
+                                                       (4,50,'EPIC'),(2,50,'EPIC')])}
+        with tempfile.TemporaryDirectory() as tmp, patch('opportunities.CACHE', Path(tmp)), patch('opportunities.learning',return_value={}):
+            rules={'RARE':{'a':[[65,1]],'w':[[65,1]]},'EPIC':{'a':[[49,2],[55,3]],'w':[[50,2]]}}
+            Path(tmp,'de.json').write_text(json.dumps(dict(excluded=[],tiers=rules,rules={},loot={'1':[1],'2':[2],'3':[3]})))
+            result=inputs(names)
+            self.assertEqual(result['highDe'],{'0':[1],'2':[3],'3':[2]})
+            self.assertFalse(result['de'])

@@ -1,6 +1,6 @@
 from datetime import date,datetime,timezone,timedelta
 from snapshot import summary
-from daily import daily_lows
+from daily import daily_lows, TAIPEI, EPOCH, publication_day
 from sales import recent_flow
 from activity import inventory_activity
 from opportunities import inputs
@@ -40,6 +40,27 @@ def house(db):
                     daily=daily_lows(db,stamps[0][1]) if stamps else {},
                     flow=recent_flow(c,time.time()),activity=inventory_activity(c),history=list(history.items())[:48])
 
+def archived_prices(path, day):
+    """Compare older saves with the same Taipei publication date."""
+    if not path.exists():
+        return []
+    start=datetime.combine(day,datetime.min.time(),TAIPEI).astimezone(timezone.utc)
+    end=start+timedelta(days=2)
+    with sqlite3.connect(path) as c:
+        if c.execute("SELECT count(*) FROM sqlite_master WHERE name IN ('prices','checks')").fetchone()[0]<2:
+            return []
+        checks={(ts,kind) for ts,kind,modified in c.execute(
+            'SELECT checked,kind,modified FROM checks WHERE checked>=? AND checked<?',
+            (start.isoformat(),end.isoformat())) if publication_day(modified,ts)==(day-EPOCH).days}
+        snapshots={}
+        for ts,kind,item,price in c.execute(
+                'SELECT checked,kind,item,lowest_copper FROM prices WHERE checked>=? AND checked<? ORDER BY checked',
+                (start.isoformat(),end.isoformat())):
+            if (ts,kind) in checks:
+                values=snapshots.setdefault(ts,{})
+                values[item]=min(price,values.get(item,price))
+        return list(snapshots.values())[-96:]
+
 def market(offline=False):
     names=slots/'names.json'
     catalog=json.loads(names.read_text()) if names.exists() else {}
@@ -78,7 +99,8 @@ def validate(obj):
 
 def page(offline=False):
     html=(ROOT/'page.html').read_text()
-    for key,filename in {'TRACK_HTML':'tracker.html','TRACK_JS':'tracker.js',
+    for key,filename in {'FARM_HTML':'farming.html','FARM_JS':'farming.js','WATCH_JS':'watch.js',
+                         'TRACK_HTML':'tracker.html','TRACK_JS':'tracker.js',
                          'ENCHANTING':'enchanting.js','ANALYSIS':'analysis.js','DEALS':'deals.js',
                          'VENDOR':'vendor.js','CROSS':'cross.js','IMPORT':'import.js'}.items():
         html=html.replace('/*'+key+'*/',(ROOT/filename).read_text())
@@ -98,6 +120,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         route=self.path.split('?')[0]
         if route in ('/','/index.html'):return self.reply(200,page(),'text/html')
+        if route.startswith('/history/'):
+            try:
+                day=date.fromisoformat(route[9:])
+                if not 0<=(datetime.now(TAIPEI).date()-day).days<=30:
+                    return self.reply(400,{})
+                return self.reply(200,[archived_prices(db,day),
+                    archived_prices(db.with_name('tw-normal-blackwater.sqlite'),day)])
+            except ValueError:
+                return self.reply(400,{})
         if route=='/market.json':return self.reply(200,market())
         if route!='/scan':return self.reply(404,{})
         self.scan()

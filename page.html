@@ -75,9 +75,15 @@ dialog select{max-width:100%}
 #watchlist>div{border-top:1px solid #334257;padding:10px 0}
 #watchlist button{padding:5px 10px;margin:4px 6px 0 0}
 @media(max-width:800px){#trackerGrid{grid-template-columns:minmax(0,1fr)}}
+#farm input[type=number]{width:100px}
+#farmCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:12px}
+#farmCards section{margin:0;min-width:0;padding:16px}
+#farmCards h2{font-size:20px}
+#farmCards .profit{margin:8px 0}
+#farmTotal,#watchStatus{color:#91dfcc;overflow-wrap:anywhere}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟角色</span></header>
-<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
+<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-farm">採集與刷怪</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
 <main id="home">
 <header><h1>今日撿漏</h1><span id="score" role="status"></span></header>
 <div id="feedStatus" class="caption"></div>
@@ -107,7 +113,7 @@ dialog select{max-width:100%}
 <main id="research" hidden>
 <header><h1>賺金分析</h1><span id="stats"></span></header>
 <div class="controls">
-<select id="category" aria-label="分析方式"><option value="craft">專業製作</option><option value="salvage">製作後分解</option><option value="essence">精華轉換</option><option value="green">綠裝分解</option><option value="task">任務需求</option><option value="risk">異常低價</option></select>
+<select id="category" aria-label="分析方式"><option value="craft">專業製作</option><option value="salvage">製作後分解</option><option value="essence">精華轉換</option><option value="green">綠裝分解</option><option value="rare">藍紫裝分解</option><option value="task">任務需求</option><option value="risk">異常低價</option></select>
 <select id="profession" aria-label="專業"></select>
 <input type="search" id="query" placeholder="物品、材料、任務或 ID" aria-label="查詢分析">
 <select id="order" aria-label="分析排序"><option value="profit">淨利優先</option><option value="roi">報酬率優先</option><option value="cost">低本金優先</option></select>
@@ -116,6 +122,7 @@ dialog select{max-width:100%}
 <label id="craftGoldLabel">可用本金（金） <input id="craftGold" type="number" min="0" max="999999" step="0.01" value="10"></label>
 <label id="batchLabel">製作 <input id="batch" type="number" value="1" min="1" max="999"> 次</label>
 <label id="cyclesLabel" hidden>轉換組數 <input type="number" id="cycles" min="1" max="999" value="1"></label>
+<select id="quality" aria-label="裝備品質" hidden><option value="">藍裝及紫裝</option><option value="RARE">藍裝</option><option value="EPIC">紫裝</option></select>
 <select id="deFilter" aria-label="比較分解收益" hidden><option value="">全部試算</option><option value="buffer">產物跌價 10% 仍不虧的候選</option><option value="disagreement">兩套模型盈虧不同</option><option value="needsConversion">保守估算須轉換才賺</option></select>
 <button id="trials" hidden>實測紀錄</button>
 <label id="positiveLabel"><input type="checkbox" id="positive"> 只看候選</label></div>
@@ -134,14 +141,24 @@ dialog select{max-width:100%}
 <p>只列兩邊都有掛單的消耗品與材料，排除疑似誘單。按檔買足後，以賣方市場最低價少 1 銅試算，有歷史日低中位價時以它為上限。假設全數售出，未計流標押金。費率是估值，請先確認遊戲內費率、搬貨限制與掛單。</p>
 <div id="routes"></div><button id="moreRoutes">再看 12 筆</button>
 </main>
+/*FARM_HTML*/
 /*TRACK_HTML*/
 <section id="upload" hidden><small>01　遊戲掃描</small><h1>匯入拍賣行行情</h1>
 <p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
+<details id="watchBox">
+<summary>Windows 自動同步 · Chrome / Edge</summary>
+<p>選擇帳號層級的 SavedVariables 資料夾。網站只讀取上面兩個檔名，在瀏覽器解析，確認後自動上傳報價。遊戲掃描後輸入 /reload。分頁開啟時約每 15 秒檢查，背景可能延遲。重新整理或關閉會停止，不會自動在遊戲內掃描。</p>
+<div class="controls" id="watchActions">
+<button id="watchPick" disabled>選擇資料夾</button><button id="watchStart" hidden>確認市場並啟動同步</button>
+<button id="watchNow" hidden>立即檢查</button><button id="watchStop" hidden>停止同步</button>
+</div>
+<p id="watchStatus" role="status"></p></details>
+<p>手動匯入</p>
 <input id="files" type="file" accept=".lua" multiple aria-label="選取存檔">
 <label id="verify" hidden><input id="confirm" type="checkbox"> 確認下方每個檔案的市場判定正確</label>
 <p id="status" role="status">讀取中…</p>
 <button id="send" disabled>上傳並重算</button> <button id="erase" hidden>刪除雲端備份</button>
-<p id="privacy">只傳物品編號、價格、數量與時間（含近 30 日低價）。上傳會取代同一市場、同一插件的備份。刪除瀏覽器備份後，網站仍顯示初始比價資料。請用同一瀏覽器開啟，清除網站資料會失去存取權。</p>
+<p id="privacy">舊存檔比對會先按掃描日期查詢近 30 天官方行情。確認後只傳物品編號、價格、數量與時間（含近 30 日低價）。上傳會取代同一市場、同一插件的備份。刪除瀏覽器備份後，網站仍顯示初始比價資料。請用同一瀏覽器開啟，清除網站資料會失去存取權。</p>
 </section>
 <div id="compare" hidden><header><h2>掃描比價</h2><span id="count"></span></header>
 <select id="house" aria-label="比價市場"><option value="A">聯盟</option><option value="N">黑水（中立）</option></select><p id="stamp"></p>
@@ -176,9 +193,11 @@ let saved={},pending={},key='',limit=30,seq=0
 /*CROSS*/
 /*VENDOR*/
 /*TRACK_JS*/
+/*FARM_JS*/
+/*WATCH_JS*/
 $('house').onchange=()=>{limit=30;draw(false)}
 function draw(refresh=true){
- if(refresh){updateAnalysis();showDeals();showVendor();refreshTracker();if(!$("cross").hidden)renderCross()}
+ if(refresh){updateAnalysis();showDeals();showVendor();refreshTracker();if(!$("farm").hidden)renderFarm();if(!$("cross").hidden)renderCross()}
  const neutral=$('house').value==='N',m=neutral?market.neutral:market
  const neutralBook=neutral?quoteBook(m,neutralFiles()):null
  const uploaded=neutral?saved.NDF||saved.NAU:saved.DF||saved.AU
@@ -214,7 +233,7 @@ function draw(refresh=true){
    cell.textContent=titleOf(x.id)
    const code=document.createElement('small')
    const usage=analysis.uses[x.id]
-   code.textContent='#'+x.id+(usage?.task?' · 任務 × '+usage.task:'')+(usage?.craft?' · 配方 × '+usage.craft:'')+(market.de[x.id]?' · 可查分解':'')
+   code.textContent='#'+x.id+(usage?.task?' · 任務 × '+usage.task:'')+(usage?.craft?' · 配方 × '+usage.craft:'')+((market.de[x.id]||market.highDe?.[x.id])?' · 可查分解':'')
    cell.append(code)
    const current=(neutral?neutralBook:book)[x.id]
    if(current){
@@ -233,7 +252,7 @@ function draw(refresh=true){
      track.onclick=()=>openTracker(x.id,neutral?'N':'A')
      cell.append(track)
    }
-   const links=[['task',usage?.task,'任務'],['craft',usage?.craft,'用途'],['green',market.de[x.id],'分解']]
+   const links=[['task',usage?.task,'任務'],['craft',usage?.craft,'用途'],['green',market.de[x.id],'分解'],['rare',market.highDe?.[x.id],'分解']]
    for(const [kind,ok,text] of links)if(ok){
      const btn=document.createElement('button')
      btn.className='usage';btn.textContent=(neutral?'聯盟':'')+text
@@ -245,13 +264,13 @@ function draw(refresh=true){
  if(!list.length){const empty=$('rows').insertRow().insertCell();empty.colSpan=5;empty.textContent='沒有符合的物品，請換個名稱或編號。'}
  $('more').hidden=list.length<=limit
 }
-async function api(method){
- const res=await fetch('./scan',{method,headers:{'X-WowMoney-Key':key,'Content-Type':'application/json'},body:method==='POST'?JSON.stringify(pending):undefined,cache:'no-store'})
+async function api(method,data=pending){
+ const res=await fetch('./scan',{method,headers:{'X-WowMoney-Key':key,'Content-Type':'application/json'},body:method==='POST'?JSON.stringify(data):undefined,cache:'no-store'})
  ensure(res.ok,'同步失敗，請確認連線。上傳上限 8 MB。')
  return res.json()
 }
 function ready(){
- $('send').disabled=!amount(pending)||!$('verify').hidden&&!$('confirm').checked||(!offline&&!key)
+ $('send').disabled=!!watcher||!amount(pending)||!$('verify').hidden&&!$('confirm').checked||(!offline&&!key)
 }
 $('confirm').onchange=ready
 $('files').onchange=async()=>{
@@ -264,7 +283,8 @@ $('files').onchange=async()=>{
    for(const f of files){
      const result=await f.arrayBuffer()
      if(run!==seq)return
-     const [name,data,note]=parseScan(lua(new Uint8Array(result)),market)
+     const [name,data,note]=await parseScan(lua(new Uint8Array(result)),market)
+     if(run!==seq)return
      notes.push(note+' · '+amount(data)+' 種')
      ensure(!obj[name],'同一市場的同一插件請只選一份檔案')
      obj[name]=data
@@ -275,6 +295,7 @@ $('files').onchange=async()=>{
  }catch(e){if(run===seq)$('status').textContent=e.message}
 }
 async function sync(method){
+ $('watchPick').disabled=true
  $('send').disabled=$('files').disabled=$('erase').disabled=$('confirm').disabled=true
  try{
    if(offline){
@@ -297,7 +318,7 @@ async function sync(method){
    $('status').textContent=method==='POST'?(offline?'已套用':'已上傳並重算'):method==='DELETE'?'已清除':amount(saved)?'已載入雲端備份':'請選擇遊戲存檔'
    if(amount(saved))$('status').textContent+=' · '+Object.keys(saved).map(k=>(k.startsWith('N')?'黑水':'聯盟')+(k.endsWith('DF')?'副本手冊':' Auctionator')).join('、')
  }catch(e){$('status').textContent='請允許網站儲存並確認網路連線。'+e.message}
- finally{$('files').disabled=$('erase').disabled=$('confirm').disabled=false;ready();draw()}
+ finally{$('files').disabled=$('erase').disabled=$('confirm').disabled=false;ready();watchControls();draw()}
 }
 $('send').onclick=()=>sync('POST')
 $('erase').onclick=()=>{if(confirm('確定清除已儲存的插件報價？'))sync('DELETE')}
@@ -305,6 +326,9 @@ $('unknown').onchange=$('filter').oninput=()=>{limit=30;draw(false)}
 $('more').onclick=()=>{limit+=30;draw(false)}
 updateAnalysis();showDeals();showVendor();refreshTracker()
 function openRecipe(){
+ if(location.hash==='#rare')return goAnalysis('rare')
+ if(location.hash==='#farm')return switchTab('farm')
+ if(location.hash==='#upload'){switchTab('upload');$('watchBox').open=true;return}
  if(location.hash==='#track')return switchTab('track')
  if(location.hash==='#buffer'){
    goAnalysis('salvage')

@@ -90,7 +90,7 @@ function unpack(x){
  for(const k of Object.keys(obj))if(/^\d+$/.test(k))Object.assign(out,unpack(obj[k]))
  return out
 }
-function parseScan(db,official={}){
+async function parseScan(db,official={}){
  const valid=p=>Number.isFinite(p)&&p>0&&p<1e13
  const time=t=>Number.isSafeInteger(t)&&t>0&&t<=Date.now()/1000+30
  const id=k=>/^[1-9]\d{0,8}$/.test(k)
@@ -147,10 +147,21 @@ function parseScan(db,official={}){
 }
 
 // The faction in the save key belongs to the character, even at Blackwater.
-function identifyMarket(plugin,rows,official){
+async function identifyMarket(plugin,rows,official){
+ const latest=newestScan(rows)
+ const day=taipeiDay(latest)
+ let old=null
+ if(!offline&&Date.now()-latest>86400000){
+   ensure(Date.now()-latest<31*86400000,'掃描已超過 30 天，請重新掃描')
+   const res=await fetch('./history/'+day,{signal:AbortSignal.timeout(15000)})
+   ensure(res.ok,'無法取得當日官方行情，請換近期存檔')
+   old=await res.json()
+   ensure(old.every(list=>list.length),'這天缺少雙邊官方行情，請改用近期掃描')
+ }
+
  const entries=Object.entries(rows).filter(([,r])=>plugin==='AU'||r[2].length)
- function score(house){
-   const snapshots=[Object.fromEntries(Object.entries(house.prices).map(([id,r])=>[id,r[0]])),...house.history.map(h=>h[1])]
+ function score(house,index){
+   const snapshots=old?.[index]??[Object.fromEntries(Object.entries(house.prices).map(([id,r])=>[id,r[0]])),...house.history.map(h=>h[1])]
    let best={rate:0}
    for(const prices of snapshots){
      let same=0,total=0
@@ -164,9 +175,18 @@ function identifyMarket(plugin,rows,official){
    return best
  }
  ensure(Object.keys(official.prices).length&&Object.keys(official.neutral.prices).length,'尚未取得雙邊官方行情，暫停匯入')
- const a=score(official),n=score(official.neutral)
+ const a=score(official,0),n=score(official.neutral,1)
  const neutral=n.rate>a.rate,winner=neutral?n:a
  ensure(winner.rate>=.55&&Math.abs(a.rate-n.rate)>=.2,'市場比對樣本不足或結果不明，已暫停匯入。請使用近期完整掃描。')
  const label=(plugin==='DF'?'副本手冊':'Auctionator')+' → '+(neutral?'黑水':'聯盟')
- return [(neutral?'N':'')+plugin,rows,label+' · '+winner.same+'/'+winner.total+' 筆價格吻合']
+ return [(neutral?'N':'')+plugin,rows,label+' · '+day+' · '+winner.same+'/'+winner.total+' 筆價格吻合']
+}
+
+function newestScan(rows){
+ let latest=0
+ for(const [time] of Object.values(rows||{})){
+   const stamp=typeof time==='string'?Date.parse(time+'T00:00:00+08:00'):time*1000
+   latest=Math.max(latest,stamp)
+ }
+ return latest
 }

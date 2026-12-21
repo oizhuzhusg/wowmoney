@@ -233,6 +233,43 @@ async function test(b,width,offline){
  await first.locator('summary').click()
  assert.match(await first.innerText(),/直接賣店/)
  assert.match(await first.innerText(),/估售單價/)
+ await path('rare')
+ for(const [quality,label] of [['RARE','藍裝'],['EPIC','紫裝']]){
+   await p.selectOption('#quality',quality)
+   assert.match(await first.innerText(),new RegExp(label))
+   assert.match(await first.innerText(),/保守稅後期望值/)
+ }
+ assert(await p.evaluate(()=>analysis.rare.every(x=>!x.good||x.vendor>0&&x.value>x.cost&&x.value>x.vendor)))
+ const tiers=await p.evaluate(()=>{
+   const m={names:{1:['測試',4,'forever',61,'EPIC','HEAD',100]},highDe:{1:[[20725,1,1,2]]}}
+   const quotes={1:{p:1000},20725:{p:1000,qty:10}}
+   const result=rareDeals(m,quotes)[0]
+   m.names[1][6]=0
+   return [result.value,result.good,rareDeals(m,quotes)[0].good,shardYields(66,'EPIC'),shardYields(56,'RARE')[1][1]]
+ })
+ assert.deepEqual(tiers,[1425,true,false,null,.005])
+ await p.click('#go-farm')
+ await p.selectOption('#farmKind','採礦')
+ await p.fill('#farmSkill','1')
+ assert.equal(await p.locator('#farmCards section').count(),2)
+ await p.fill('#farmSearch','2770')
+ await p.getByText('加入收穫',{exact:true}).click()
+ await p.fill('#harvest input','5')
+ await p.fill('#minutes','15')
+ await p.fill('#expenses','0.1')
+ assert.match(await p.innerText('#farmRate'),/每小時/)
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ const run=await p.evaluate(()=>[estimateRun([{price:100,qty:5}],15,100).hour,estimateRun([{price:null,qty:2}],15,0),farmUnit(['皮',7,'forever',1,null,null,100],{p:50}).shop])
+ assert.deepEqual(run,[1600,null,true])
+ await p.fill('#minutes','0')
+ assert.equal(await p.innerText('#farmRate'),'')
+ await p.click('#farmReset')
+ assert.equal(await p.locator('#harvest input').count(),0)
+ await p.fill('#farmSearch','')
+ await p.selectOption('#farmKind','刷怪')
+ assert.match(await p.innerText('#farmCards'),/符文布/)
+ await p.locator('#farmCards button').filter({hasText:'走勢與提醒'}).first().click()
+ assert(await p.isVisible('#track'))
  await path('task')
  await p.fill('#query','更多的符文布')
  assert.match(await first.innerText(),/需要 20 件/)
@@ -331,6 +368,49 @@ async function test(b,width,offline){
  assert.equal(await p.locator('#rows tr').count(),1)
  assert.doesNotMatch(await p.innerText('#rows'),/Auctionator/)
  await p.click('#go-upload')
+ if(!offline){
+   await p.evaluate(([df,au])=>{
+     window.mockFolder={version:1,df,au}
+     window.showDirectoryPicker=async()=>({name:'SavedVariables',getFileHandle:async name=>{
+       if(!['DungeonsForeverProf.lua','Auctionator.lua'].includes(name))throw Error('Unexpected file')
+       return {getFile:async()=>new File([name==='Auctionator.lua'?mockFolder.au:mockFolder.df],name,{lastModified:mockFolder.version})}
+     }})
+     $('watchActions').hidden=false
+   },[df,au])
+   let posts=0
+   p.on('request',r=>{if(r.url().endsWith('/scan')&&r.method()==='POST')posts++})
+   await p.click('#watchBox summary')
+   await p.click('#watchPick')
+   await p.waitForSelector('#watchStart')
+   assert.equal(posts,0)
+   await p.click('#watchStart')
+   await p.waitForFunction(()=>watcher?.running&&!watcher.busy)
+   assert(await p.isDisabled('#files'))
+   const baseline=posts
+   await p.evaluate(async()=>{await pollWatch();await pollWatch()})
+   assert.equal(posts,baseline)
+   await p.evaluate(async()=>{
+     mockFolder.df=mockFolder.df.replace('{75,2}','{74,2}')
+     mockFolder.version++
+     await pollWatch()
+   })
+   assert.equal(posts,baseline)
+   await p.evaluate(async()=>{await pollWatch();await pollWatch()})
+   assert.equal(posts,baseline+1)
+   assert.equal(await p.evaluate(()=>saved.DF[2770][1]),74)
+   await p.evaluate(async neutral=>{
+     mockFolder.df=neutral;mockFolder.version++
+     await pollWatch();await pollWatch()
+   },makeDF(samples[1]))
+   assert.match(await p.innerText('#watchStatus'),/市場已變更/)
+   assert.equal(posts,baseline+1)
+   assert(await p.isEnabled('#files'))
+   await p.click('#watchPick')
+   await p.waitForSelector('#watchStart')
+   await p.click('#watchStop')
+   assert(await p.isHidden('#watchStop'))
+   assert.equal(posts,baseline+1)
+ }else assert(await p.isHidden('#watchActions'))
  p.once('dialog',d=>d.accept())
  await p.click('#erase')
  await wait('已清除')
@@ -362,6 +442,12 @@ async function test(b,width,offline){
    return [check(1),check(5)]
  })
  assert.deepEqual(mature,[[-1,179],[1,160]])
+ await p.evaluate(()=>{location.hash='upload'})
+ await p.waitForSelector('#watchBox[open]')
+ await p.evaluate(()=>{location.hash='farm'})
+ await p.waitForSelector('#farmCards')
+ await p.evaluate(()=>{location.hash='rare'})
+ await p.waitForSelector('#quality')
  await p.evaluate(()=>{location.hash='cross'})
  await p.waitForSelector('#cross')
  assert.deepEqual(errors,[])

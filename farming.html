@@ -1,0 +1,21 @@
+<main id="farm" hidden>
+<header><h1>採集與刷怪</h1><span id="farmStamp"></span></header>
+<section id="run">
+<header><h2>這趟收穫</h2><strong id="farmRate" class="profit"></strong></header>
+<div class="controls">
+<label>耗時（分鐘） <input id="minutes" type="number" min="1" max="1440" value="30" required></label>
+<label>支出（金） <input id="expenses" type="number" min="0" max="9999999" step="0.0001" value="0" required></label>
+<button id="farmReset">清空收穫</button>
+</div>
+<div id="harvest"></div>
+<div id="farmTotal" role="status"></div>
+</section>
+<div class="controls">
+<select id="farmKind" aria-label="採集方式"><option value="">所有方式</option></select>
+<label>採集技能 <input id="farmSkill" type="number" min="1" max="999" placeholder="不限"></label>
+<input id="farmSearch" type="search" placeholder="物品、地區、來源或 ID" aria-label="搜尋採集目標">
+<span id="farmCount"></span>
+</div>
+<p>按單件估值排序。加入實際收穫後才計時薪，未假設掉率。地區、技能沿用經典版參考，永恆版可能不同。拍賣估售取最低掛單、歷史中位價及可用推估售價的最低值，扣 5% 後與永恆版賣店價擇高。異常價或缺價請先核對。</p>
+<div id="farmCards"></div>
+</main>

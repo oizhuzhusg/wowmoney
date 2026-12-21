@@ -48,8 +48,8 @@ function disenchantParts(values,cls,level,quotes){
 function expectedReturns(parts,count,cost){
  function net(weight,price){
    const probability=weight==='classic'?'chance':'odds'
-   if(Math.abs(parts.reduce((sum,p)=>sum+p[probability],0)-1)>1e-6||parts.some(p=>p[price]==null))return null
-   return Math.floor(parts.reduce((sum,p)=>sum+p[weight]*p[price],0)*count*.95+1e-8)
+   if(Math.abs(parts.reduce((sum,p)=>sum+p[probability],0)-1)>1e-6||parts.some(p=>p[price]==null&&(p[weight]>0||p[weight]==null)))return null
+   return Math.floor(parts.reduce((sum,p)=>sum+p[weight]*(p[price]??0),0)*count*.95+1e-8)
  }
  const classic=net('classic','price'),goldmaker=net('goldmaker','price')
  if(classic==null||goldmaker==null)return {classic,goldmaker,value:null,profit:null}
@@ -128,14 +128,14 @@ function withTrials(action){
  }
 }
 function selectTrial(){
- const drops=market.de[$('trialItem').value]||[]
- const ids=new Set([...drops,...Object.values(market.de).flat()].map(row=>row[0]))
+ const drops=market.de[$('trialItem').value]||market.highDe?.[$('trialItem').value]||[]
+ const ids=new Set([...drops,...Object.values(market.de).flat(),...Object.values(market.highDe||{}).flat()].map(row=>row[0]))
  $('trialDrop').replaceChildren(...Array.from(ids,id=>new Option(titleOf(id)+' #'+id,id)))
  $('trialQty').value=1
  withTrials(()=>false)
 }
 function openTrial(item){
- const keys=new Set(Object.keys(market.de))
+ const keys=new Set([...Object.keys(market.de),...Object.keys(market.highDe||{})])
  try{for(const r of readTrials())keys.add(String(r.item))}catch{}
  const ordered=[...keys].sort((a,b)=>titleOf(a).localeCompare(titleOf(b),'zh-TW'))
  $('trialItem').replaceChildren(...ordered.map(id=>new Option(titleOf(id)+' #'+id,id)))
@@ -169,3 +169,39 @@ $('trialExport').onclick=()=>withTrials(rows=>{
  setTimeout(()=>URL.revokeObjectURL(link.href),2000)
  return false
 })
+
+// Independent comparison table for rare/epic equipment. Never extrapolate past 65.
+function shardYields(level,quality){
+ if(level>65||level<1)return null
+ if(level>=56)return quality==='EPIC'
+   ?[[20725,1,level>60?1.5:1]]
+   :[[14344,.995,1],[20725,.005,1]]
+ const shard=[10978,11084,11138,11139,11177,11178,14343][Math.max(0,Math.ceil((level-25)/5))]
+ return [[shard,1,1]]
+}
+function rareDeals(m,quotes){
+ const results=[]
+ for(const [id,loot] of Object.entries(m.highDe||{})){
+   const gear=quotes[id]
+   if(!gear)continue
+   const [,cls,source,level,quality]=m.names[id]
+   const vendor=source==='forever'?m.names[id][6]:null
+   const second=shardYields(level,quality)
+   const ids=new Set([...loot,...(second||[])].map(x=>x[0]))
+   const parts=[...ids].map(id=>{
+     const [,chance,min,max]=loot.find(x=>x[0]===id)||[id,0,0,0]
+     const [,odds,mean]=second?.find(x=>x[0]===id)||[id,0,0]
+     const price=materialPrice(quotes[id])
+     return {id,chance,min,max,price,best:price,classic:chance*(min+max)/2,
+       odds,goldmaker:second?odds*mean:null}
+   })
+   const cost=Math.ceil(gear.p)
+   const estimate=expectedReturns(parts,1,cost)
+   const thin=parts.some(p=>quotes[p.id]?.qty===1&&!quotes[p.id].ref)
+   const suspect=gear.risk||parts.some(p=>quotes[p.id]?.risk)
+   const group=(quality==='EPIC'?'紫裝':'藍裝')+' · '+(cls===2?'武器':'護甲')
+   results.push({id,level,quality,group,cost,parts,thin,suspect,vendor,...estimate,
+     unsupported:!second,good:!thin&&!suspect&&estimate.profit>0&&vendor>0&&estimate.value>vendor})
+ }
+ return results
+}

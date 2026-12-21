@@ -53,15 +53,19 @@ def learning():
 def inputs(names):
     de=CACHE/'de.json'
     outputs={}
+    high={}
     if de.exists():
         data=json.loads(de.read_text())
         # Additional wands flagged by Forever Goldmaker. Omit pending game verification.
         exclude=set(data['excluded']) | {11287,11288,11289,11290,217287,249237}
+        tiers=data.get('tiers',{'UNCOMMON':data['rules']})
         for k,x in names.items():
-            if not x or len(x)<8 or x[1] not in (2,4) or x[5]=='THROWN' or x[4]!='UNCOMMON' or not x[7] or not x[3] or int(k) in exclude:continue
+            if not x or len(x)<8 or x[1] not in (2,4) or x[5]=='THROWN' or x[4] not in tiers or not x[7] or not x[3] or int(k) in exclude:continue
             kind='w' if x[1]==2 or x[5] in ('SHIELD','HOLDABLE') else 'a'
-            table=next((t for level,t in data['rules'][kind] if x[3]<=level),None)
-            if table:outputs[k]=data['loot'][str(table)]
+            table=next((t for level,t in tiers[x[4]][kind] if x[3]<=level),None)
+            if table:
+                target=outputs if x[4]=='UNCOMMON' else high
+                target[k]=data['loot'][str(table)]
     recipes=CACHE/'recipes.json'
     rows=json.loads(recipes.read_text()) if recipes.exists() else {}
-    return dict(learning=learning(),quests=QUESTS,de=outputs,recipes={k:v for k,v in rows.items() if v})
+    return dict(learning=learning(),quests=QUESTS,de=outputs,highDe=high,recipes={k:v for k,v in rows.items() if v})
