@@ -25,6 +25,11 @@ function priceContext(row){
 }
 
 // One order book per item. A reference quote alone is never executable inventory.
+function salesEstimate([seconds=0,partial=0,vanished=0,value=0]=[]){
+ const units=partial+vanished,hours=seconds/3600
+ const perDay=hours>=12?units*24/hours:null
+ return {hours,partial,vanished,perDay,average:perDay!=null&&units>=5?value/units:null}
+}
 function quoteBook(m,saved){
  const stamp=Math.max(...m.stamps.map(Date.parse))
  const df=saved.DF||m.seed?.DF||{},au=saved.AU||m.seed?.AU||{}
@@ -47,7 +52,11 @@ function quoteBook(m,saved){
      if(head>0.05*qty)break
      if(qty>=5&&levels[i][0]<=levels[i+1][0]*0.6){risk=true;break}
    }
-   book[id]={id,p,n,qty,t,source,levels,...history,matched,risk}
+   const sales=salesEstimate(m.flow?.[id])
+   const count=Math.ceil(qty*.15)
+   const lowCost=fillOrder({levels},count)
+   const lowAvg=lowCost==null?null:lowCost/count
+   book[id]={id,p,n,qty,t,source,levels,...history,matched,risk,sales,lowAvg}
  }
  return book
 }
@@ -99,36 +108,70 @@ function renderGuide(node,x,add){
  link.onclick=()=>{if(location.hash===link.hash)openRecipe()}
 }
 
+// Bound the batch by two days of estimated demand, available inventory,
+// capital and the marginal profitability of each additional craft.
+function craftLimit(recipe,quotes,daily,gold){
+ if(daily==null||recipe.unit==null||recipe.suspect||recipe.thin)return null
+ const limit=Math.min(999,Math.floor(2*daily/recipe.amount))
+ let previous=0
+ for(let count=1;count<=limit;count++){
+   let current=0
+   for(const part of recipe.parts){
+     const total=fillOrder(quotes[part.id],count*part.each)
+     if(total==null)return count-1
+     current+=total
+   }
+   if(current>gold||current-previous>=Math.floor(recipe.unit*recipe.amount*.95))return count-1
+   previous=current
+ }
+ return limit
+}
+
 function evaluate(m,book,batch){
- const craft=[],green=[],task=[],risk=[],uses={}
+ const craft=[],green=[],salvage=[],task=[],risk=[],uses={}
  const register=(id,kind)=>{const x=uses[id]??={craft:0,task:0};x[kind]++}
  for(const [key,[group,id,name,amount,items]] of Object.entries(m.recipes)){
    const row=book[id]
    const parts=items.map(([k,n,label])=>{
      register(k,'craft')
-     return {id:k,label,n:n*batch,cost:fillOrder(book[k],n*batch)}
+     return {id:k,label,each:n,n:n*batch,cost:fillOrder(book[k],n*batch)}
    })
    const cost=parts.some(x=>x.cost==null)?null:parts.reduce((a,x)=>a+x.cost,0)
-   const unit=row?Math.min(row.p,row.ref??Infinity):null
+   const unit=row?Math.min(row.p,row.ref??Infinity,row.sales.average??Infinity):null
    const thin=!!row&&row.qty<=1&&!row.ref
    const value=row?Math.floor(unit*amount*batch*.95):null
    const profit=cost!=null&&value!=null?value-cost:null
    const suspect=!!row?.risk||parts.some(x=>book[x.id]?.risk)
-   craft.push({guide:recipeGuide(m,key,id),key,group,id,name,parts,cost,value,profit,n:amount*batch,suspect,unit,thin,good:profit>0&&!suspect&&!thin})
+   craft.push({guide:recipeGuide(m,key,id),key,group,id,name,amount,parts,cost,value,profit,n:amount*batch,suspect,unit,thin,good:profit>0&&!suspect&&!thin})
+ }
+ const craftByItem=new Map()
+ for(const recipe of craft){
+   const key=String(recipe.id)
+   if(!craftByItem.has(key))craftByItem.set(key,[])
+   craftByItem.get(key).push(recipe)
  }
  for(const [id,values] of Object.entries(m.de)){
    const row=book[id]
-   if(!row)continue
    const [,cls,,level,,,vendor]=m.names[id]
    const parts=values.map(([k,chance,min,max])=>{
      const price=book[k]?Math.min(book[k].p,book[k].ref??Infinity):null
      return {id:k,chance,min,max,price,gross:price==null?null:price*chance*(min+max)/2}
    })
-   const cost=Math.ceil(row.p)
    const value=parts.some(x=>x.gross==null)?null:Math.floor(.95*parts.reduce((sum,x)=>sum+x.gross,0))
-   const profit=value==null?null:value-cost
-   const suspect=row.risk||parts.some(x=>book[x.id]?.risk)
+   const materialRisk=parts.some(x=>book[x.id]?.risk)
    const thin=parts.some(x=>book[x.id]?.qty===1&&!book[x.id].ref)
+   for(const recipe of craftByItem.get(id)||[]){
+     const revenue=value==null?null:value*recipe.n
+     const profit=revenue==null||recipe.cost==null?null:revenue-recipe.cost
+     const suspect=materialRisk||recipe.parts.some(x=>book[x.id]?.risk)
+     const store=m.names[id][2]==='forever'&&vendor!=null?vendor*recipe.n:null
+     const good=profit>0&&!suspect&&!thin&&revenue>Math.max(recipe.value??0,store??0)
+     salvage.push({...recipe,outputs:parts,store,sale:recipe.value,value:revenue,profit,suspect,thin,good})
+   }
+   if(!row)continue
+   const cost=Math.ceil(row.p)
+   const profit=value==null?null:value-cost
+   const suspect=row.risk||materialRisk
    green.push({id,group:cls===2?'武器':'護甲',level,parts,vendor,value,cost,profit,suspect,thin,good:profit>0&&!thin&&vendor!=null&&value>vendor&&!suspect})
  }
  for(const [key,quest,group,items] of m.quests){
@@ -145,11 +188,12 @@ function evaluate(m,book,batch){
  for(const row of Object.values(book)){
    if(row.risk)risk.push({...row,cost:Math.ceil(row.p*row.n),group:'異常低價',good:false,profit:null})
  }
- return {craft,green,task,risk,uses}
+ return {craft,green,salvage,task,risk,uses}
 }
-const labels={craft:'專業製作',green:'綠裝分解',task:'任務需求',risk:'異常低價'}
+const labels={craft:'專業製作',salvage:'製作後分解',green:'綠裝分解',task:'任務需求',risk:'異常低價'}
 const tips={
- craft:'按逐檔報價買足材料，成品以最低掛單和歷史日低中位價的較低者估售，扣 5% 手續費。僅計固定產量，技能篩選只看已核對門檻，不代表已學會。未計商店替代價格、訓練費、圖樣費、冷卻與綁定。缺報價或數量不足時不計淨利。',
+ salvage:'按材料逐檔買入成本，比較成品拍賣、賣店與分解後出售。分解按經典版機率估算並扣 5% 費用，期望淨利為正且優於已知其他售價才列候選。請確認可分解、綁定與附魔技能。',
+ craft:'按逐檔報價買足材料，成品取最低掛單、歷史日低中位價及可用推估售價中的最低值，扣 5% 手續費。本金只用於建議製作次數，手動試算不限本金。僅計固定產量，技能篩選只看已核對門檻，不代表已學會。未計商店替代價格、訓練費、圖樣費、冷卻與綁定。缺報價或數量不足時不計淨利。',
  green:'按經典版 cMaNGOS 機率試算單件分解，非永恆實測。材料取最低掛單和歷史日低中位價的較低者估售，扣 5% 費用。期望值高於買入及賣店才列為候選。購買前請確認裝備可分解。',
  task:'聯盟任務範例，非完整任務庫。單價低於前 30 天（至少 7 天有資料）每日低價中位數至少 15%，且買足該材料後按中位價轉售仍有淨利才列為候選。任務需求不保證有人購買。',
  risk:'前 5 檔內，低價部分不超過總量 5%，且價格不超過下一檔的 60%。這些可能是誘單或零星急售，已排除於首頁推薦。'
@@ -186,23 +230,25 @@ function updateAnalysis(){
    note.textContent=kind==='risk'?rows.length+' 筆待核對':good.length?good.length+' 筆候選 · '+(good[0].name||titleOf(good[0].id)):kind==='task'?market.quests.length+' 個任務 · 查看材料':'暫無候選 · 查看試算'
    b.dataset.kind=kind
    b.append(line,note)
-   b.onclick=()=>goAnalysis(kind,kind==='green'&&!!good.length)
+   b.onclick=()=>goAnalysis(kind,['green','salvage'].includes(kind)&&!!good.length)
    box.append(b)
  }
  if(!$('research').hidden)renderAnalysis()
 }
 function renderAnalysis(){
  const kind=category
+ const making=kind==='craft'||kind==='salvage'
  $('category').value=kind
- $('skillLabel').hidden=$('routeType').hidden=$('batchLabel').hidden=$('profession').hidden=kind!=='craft'
+ $('skillLabel').hidden=$('routeType').hidden=$('batchLabel').hidden=$('profession').hidden=!making
  $('positiveLabel').hidden=kind==='risk'
+ $('craftGoldLabel').hidden=kind!=='craft'
  $('method').textContent=tips[kind]
  const query=$('query').value.trim().toLowerCase()
  const group=$('profession').value
  const rows=analysis[kind].filter(x=>{
    if(kind!=='risk'&&$('positive').checked&&!x.good)return false
-   if(kind==='craft'&&group&&x.group!==group)return false
-   if(kind==='craft'){
+   if(making&&group&&x.group!==group)return false
+   if(making){
      const skill=+$('skill').value
      if(skill>0&&(!x.guide.skill||x.guide.skill>skill||x.guide.variant))return false
      if(!matchesRoute(x.guide,$('routeType').value))return false
@@ -231,27 +277,42 @@ function renderAnalysis(){
    const title=x.name||titleOf(x.id)
    add(node,'small',x.group+' · '+(x.suspect||kind==='risk'?'異常待確認':x.good?'候選':x.profit==null?'資料不足':'僅試算'))
    add(node,'h2',title)
-   if(kind==='craft')renderGuide(node,x,add)
+   if(making)renderGuide(node,x,add)
    if(kind==='task')add(node,'p',x.quest+' · 需要 '+x.n+' 件')
    if(kind==='green')add(node,'p','物品等級 '+x.level+' · 經典機率估算')
    if(x.thin)add(node,'small',' · 估售僅一件掛單且歷史不足')
-   if(kind==='craft')add(node,'p','預計產出 '+x.n+' 件 · '+x.parts.length+' 種材料')
+   if(making)add(node,'p','預計產出 '+x.n+' 件 · '+x.parts.length+' 種材料')
+   if(kind==='craft'&&row){
+     const limit=craftLimit(x,book,row.sales.perDay,Math.floor(+$('craftGold').value*10000))
+     if(limit!=null){
+       add(node,'div',limit?'依本金和兩天推估銷量，最多做 '+limit+' 次':'依現有本金、成本與需求，建議暫緩','demand')
+       if(limit)add(node,'button','試算 '+limit+' 次','usage').onclick=()=>{
+         $('batch').value=limit;updateAnalysis()
+         const selected=[...$('results').querySelectorAll('details')].find(d=>d.dataset.key===detail.dataset.key)
+         selected?.parentElement.scrollIntoView({block:'center'})
+       }
+     }else if(row.sales.perDay==null)add(node,'div','建議製作量待估 · 已觀測 '+Math.floor(row.sales.hours)+'/12 小時','caption')
+   }
    if(kind==='risk'){
      pair(node,'首檔',cash(row.p)+' × '+row.n)
      pair(node,'次檔',cash(row.levels[1][0])+' × '+row.levels[1][1])
      pair(node,'總在售量',row.qty+' 件')
    }else{
-     value(kind==='craft'?'材料成本':kind==='task'?'單項湊齊成本':'單件買價',x.cost)
+     value(making?'材料成本':kind==='task'?'單項湊齊成本':'單件買價',x.cost)
      if(kind==='green')value('直接賣店',x.vendor)
      if(kind==='task')value('歷史日低中位單價',row?.ref)
-     value(kind==='green'?'分解稅後期望值':kind==='task'?'按中位轉售稅後':'成品稅後售值',x.value)
-     const label=kind==='task'?'假設轉售淨利':kind==='green'?'期望損益':'估計淨利'
+     if(kind==='salvage'){
+       value('整批成品稅後售值',x.sale)
+       value('整批直接賣店',x.store)
+     }
+     value(kind==='green'||kind==='salvage'?'分解稅後期望值':kind==='task'?'按中位轉售稅後':'成品稅後售值',x.value)
+     const label=kind==='task'?'假設轉售淨利':kind==='green'||kind==='salvage'?'期望損益':'估計淨利'
      add(node,'strong',label+' '+cash(x.profit)+(x.profit!=null&&x.cost?' · '+(100*x.profit/x.cost).toFixed(1)+'%':''),x.good?'profit':'muted')
    }
    const detail=add(node,'details','')
    detail.dataset.key=[kind,x.key,x.id].join('-')
    detail.open=open.has(detail.dataset.key)
-   add(detail,'summary',({craft:'材料與成本',green:'分解產物與機率',task:'任務材料清單',risk:'查看掛單'})[kind])
+   add(detail,'summary',({craft:'材料與成本',salvage:'材料與分解產物',green:'分解產物與機率',task:'任務材料清單',risk:'查看掛單'})[kind])
    if(kind==='risk')row.levels.slice(0,6).forEach(([p,n],i)=>pair(detail,'第 '+(i+1)+' 檔',cash(p)+' × '+n))
    else for(const part of x.parts){
      const name=part.label||titleOf(part.id)
@@ -260,25 +321,29 @@ function renderAnalysis(){
        add(detail,'small','估售單價 '+cash(part.price))
      }else pair(detail,name+' × '+part.n,part.cost==null?'缺價或不足':cash(part.cost))
    }
+   if(kind==='salvage'){
+     add(detail,'p','每件分解機率 · 經典版參考，單次可能虧損')
+     for(const part of x.outputs)pair(detail,titleOf(part.id)+' × '+part.min+'–'+part.max,(100*part.chance).toFixed(1)+'%')
+   }
    const usage=analysis.uses[x.id]
    if(kind!=='task'&&usage?.task)add(detail,'button','任務需求 × '+usage.task,'usage').onclick=()=>goAnalysis('task',false,x.id)
-   if(kind!=='craft'&&usage?.craft)add(detail,'button','製作用途 × '+usage.craft,'usage').onclick=()=>goAnalysis('craft',false,x.id)
+   if(!making&&usage?.craft)add(detail,'button','製作用途 × '+usage.craft,'usage').onclick=()=>goAnalysis('craft',false,x.id)
    if(kind==='green')add(detail,'p','機率為長期平均，單次可能虧損。')
    if(kind==='task')add(detail,'p','任務 #'+x.key+' · 利潤只計本項材料。')
-   if(kind==='craft')add(detail,'p','配方 #'+x.key+' · 成品最低 '+cash(row?.p)+' · 估售單價 '+cash(x.unit))
+   if(making)add(detail,'p','配方 #'+x.key+' · 成品最低 '+cash(row?.p)+' · 估售單價 '+cash(x.unit))
    if(row)add(detail,'p',row.source+' · '+tw(row.t))
-   if(kind!=='risk'&&row){
-     const oldest=Math.min(row.t,...x.parts.map(p=>book[p.id]?.t??Infinity))
+   if(kind!=='risk'){
+     const oldest=Math.min(row?.t??Infinity,...(x.outputs||[]).map(p=>book[p.id]?.t??Infinity),...x.parts.map(p=>book[p.id]?.t??Infinity))
      const age=Math.floor((Date.now()-oldest)/60000)
      if(age>=15)add(node,'div','報價已過 '+age+' 分鐘，回遊戲核價','age')
    }
-   add(detail,'button','查行情 #'+x.id).onclick=()=>{$('filter').value=x.id;switchTab('compare');draw()}
+   add(detail,'button','查行情 #'+x.id).onclick=()=>{$('house').value='A';$('filter').value=x.id;switchTab('compare');draw()}
    box.append(node)
  }
  if(!rows.length)box.textContent='沒有符合項目，請更換關鍵字或取消「只看候選」。'
  $('nextResults').hidden=rows.length<=resultLimit
 }
 $('category').onchange=()=>goAnalysis($('category').value)
-for(const id of ['query','positive','profession','order','skill','routeType'])$(id).oninput=()=>{resultLimit=12;renderAnalysis()}
+for(const id of ['query','positive','profession','order','skill','routeType','craftGold'])$(id).oninput=()=>{resultLimit=12;renderAnalysis()}
 $('batch').onchange=()=>{$('batch').value=Math.floor(Math.min(999,Math.max(1,+$('batch').value||1)));updateAnalysis()}
 $('nextResults').onclick=()=>{resultLimit+=12;renderAnalysis()}

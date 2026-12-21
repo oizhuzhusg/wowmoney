@@ -43,7 +43,7 @@ def inputs(names):
         data=json.loads(de.read_text())
         exclude=set(data['excluded'])
         for k,x in names.items():
-            if not x or len(x)<8 or x[4]!='UNCOMMON' or not x[7] or not x[3] or int(k) in exclude:continue
+            if not x or len(x)<8 or x[1] not in (2,4) or x[5]=='THROWN' or x[4]!='UNCOMMON' or not x[7] or not x[3] or int(k) in exclude:continue
             kind='w' if x[1]==2 or x[5] in ('SHIELD','HOLDABLE') else 'a'
             table=next((t for level,t in data['rules'][kind] if x[3]<=level),None)
             if table:outputs[k]=data['loot'][str(table)]

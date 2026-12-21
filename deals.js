@@ -11,6 +11,7 @@ function demandFor(m,id,uses){
 }
 function byDemand(a,b){
  return Number(b.demand.repeat)-Number(a.demand.repeat)
+   || (b.turnover??0)-(a.turnover??0)
    || b.demand.units-a.demand.units
    || b.demand.declines-a.demand.declines
    || b.profit-a.profit
@@ -24,10 +25,12 @@ function findDeals(market,book,budget,rank,uses={}){
    const [, [q,r],[z,s]]=levels
    const cost=Math.ceil(p*n)
    if((budget&&cost>budget)||q<1.15*p||z>1.15*q||r+s<n)continue
-   const target=Math.floor(Math.min(q-1,ref??Infinity))
+   const target=Math.floor(Math.min(q-1,ref??Infinity,row.sales.average??Infinity))
    const profit=Math.floor(target*n*95/100)-cost
    if(profit<100||profit>cost*1.2)continue
-   result.push({...row,demand:demandFor(market,id,uses),q,cost,profit,roi:profit/cost*100,target,confirmed:!!(matched&&ref)})
+   const daily=row.sales.perDay
+   const turnover=daily==null?0:daily*2>=n?1:-1
+   result.push({...row,turnover,demand:demandFor(market,id,uses),q,cost,profit,roi:profit/cost*100,target,confirmed:!!(matched&&ref)})
  }
  if(rank==='demand')return result.sort(byDemand)
  return result.sort((a,b)=>rank==='cost'?a.cost-b.cost:b[rank]-a[rank])
@@ -75,11 +78,22 @@ function showDeals(){
    }
    pair(card,'買入單價 × 數量',coins(x.p)+' × '+x.n)
    pair(card,'所需本金',coins(x.cost))
+   const sales=x.sales
+   if(sales.perDay==null)add(card,'div','買量待估 · 已觀測 '+Math.floor(sales.hours)+'/12 小時','caption')
+   else{
+     pair(card,'推估日銷量',sales.perDay.toFixed(1)+' 件')
+     add(card,'div',x.turnover>0?'建議最多買首檔 '+x.n+' 件':'建議暫緩 · 首檔超過兩天推估銷量',x.turnover>0?'demand':'age')
+   }
    pair(card,'轉售參考單價',coins(x.target))
    const more=add(card,'details','')
    more.dataset.id=x.id;more.open=expanded.has(x.id)
    add(more,'summary','查看掛單及歷史價')
    x.levels.slice(0,4).forEach(([p,n],i)=>pair(more,'第 '+(i+1)+' 檔',coins(p)+' × '+n))
+   pair(more,'保留 10% 報酬的單價上限',cash(Math.floor(Math.floor(x.target*x.n*.95)*10/(11*x.n))))
+   pair(more,'低價區均價（前 15%）',cash(x.lowAvg))
+   pair(more,'7 天內推估售出均價',cash(sales.average))
+   pair(more,'掛單減量 ／ 推估整筆售出',sales.partial+' ／ '+sales.vanished+' 件')
+   add(more,'p','間隔超過 2 小時、可能到期或仍有更低價掛單的消失紀錄不計。撤單仍可能被計入。建議按兩天推估銷量核對，買不完首檔就無法按次檔轉售。')
    pair(more,'近 24 小時可比區間',d.intervals+' 段 · 下降 '+d.declines+' 段')
    add(more,'p','累減只加總各段在售量的降幅，撤單與到期也會造成下降，補貨則可能掩蓋成交。')
    pair(more,'近 30 天日低中位價',cash(x.ref))

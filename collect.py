@@ -1,5 +1,6 @@
 """Read-only Forever market check. Run with --watch to compare 15-minute samples."""
 import argparse
+from sales import observe
 import base64
 import hashlib
 import json
@@ -88,6 +89,7 @@ def collect_house(index, market, number, name):
                                ("commodities", goods, goods_modified)):
         if not isinstance(rows, list) or not rows:
             raise RuntimeError(f"No listings for {label}")
+        observe(db, label, stamp, rows)
         prices = sorted((r["item"]["id"], r.get("quantity", 1),
                          r.get("unit_price") or r.get("buyout") or 0) for r in rows)
         digest = hashlib.sha256(json.dumps(prices).encode()).hexdigest()

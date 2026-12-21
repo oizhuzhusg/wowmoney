@@ -13,7 +13,7 @@ def lookup(ids,headers,namespace):
     path=CACHE/'names.json'
     names=json.loads(path.read_text()) if path.exists() else {}
     missing=sorted(int(k) for k in ids if not names.get(str(k)) or
-                   (len(names[str(k)])==3 and names[str(k)][1] in [2,4] and names[str(k)][2]==namespace))
+                   (len(names[str(k)])==3 and names[str(k)][2]==namespace))
     while missing:
         lo=missing[0]
         hi=max(k for k in missing if k<lo+400)
@@ -30,8 +30,7 @@ def lookup(ids,headers,namespace):
             name=x.get('name',{}).get('zh_TW')
             if name and x.get('item_class') and (namespace=='forever' or k not in names or names[k][2]==namespace):
                 names[k]=[name,x['item_class']['id'],namespace]
-                if x['item_class']['id'] in (2,4):
-                    names[k].extend([x.get('level'),x.get('quality',{}).get('type'),
+                names[k].extend([x.get('level'),x.get('quality',{}).get('type'),
                                      x.get('inventory_type',{}).get('type'),x.get('sell_price'),x.get('is_equippable')])
         tmp=path.with_suffix('.tmp')
         tmp.write_text(json.dumps(names,ensure_ascii=False))

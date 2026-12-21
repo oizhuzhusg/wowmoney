@@ -27,6 +27,38 @@ async function test(b,width,offline){
  await p.uncheck('#belowMedian')
 
  assert.match(await card.innerText(),/在售量|快照不足/)
+ assert.match(await card.innerText(),/買量待估|推估日銷量/)
+ const economics=await p.evaluate(()=>{
+   const names={1:['測試',7,'forever',0,null,null,100],2:['舊',7,'classic1x',0,null,null,500]}
+   const row={levels:[[20,2],[80,3],[100,4]],p:20}
+   const offers=vendorOffers(names,{1:{id:'1',...row},2:{id:'2',...row}})
+   const quote={1:row},recipe={unit:75,amount:1,parts:[{id:1,each:1}]}
+   const test=salesEstimate([43200,3,2,500])
+   const q=quoteBook({stamps:['2026-01-01'],depth:{1:[[10,1],[40,19]]},prices:{1:[10,20]}},{})
+   return [offers.length,offers[0].units,offers[0].profit,craftLimit(recipe,quote,20,1000),
+     craftLimit(recipe,quote,20,30),craftLimit(recipe,quote,null,30),
+     salesEstimate([43199,3,2,500]).average,test.perDay,test.average,q[1].lowAvg]
+ })
+ assert.deepEqual(economics,[1,5,220,2,1,null,null,10,100,30])
+ await p.click('#vendorSummary')
+ assert.match(await p.innerText('#vendorSummary'),/聯盟賣店/)
+ await p.selectOption('#vendorHouse','N')
+ assert.match(await p.innerText('#vendorSummary'),/黑水賣店/)
+ await p.fill('#vendorSearch','不存在的物品')
+ assert.match(await p.innerText('#vendorTotal'),/沒有符合/)
+ await p.fill('#vendorSearch','')
+ await p.selectOption('#vendorHouse','A')
+ const offer=p.locator('#vendorList section').first()
+ if(await offer.count()){
+   await offer.locator('summary').click()
+   assert.match(await offer.innerText(),/NPC 收購/)
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+   await offer.locator('button').click()
+   assert.equal(await p.inputValue('#house'),'A')
+   assert.match(await p.inputValue('#filter'),/^\d+$/)
+   await p.click('#go-home')
+ }
+ await p.click('#vendorSummary')
  const demandOrder=await p.evaluate(()=>{
    const m={names:{1:['圖樣：測試',9],2:['藥水',0],3:['布',7],4:['工匠令狀：測試',0]},activity:{1:[50,2,2],2:[12,1,2],3:[4,1,2]}}
    const rows=Object.keys(m.names).map(id=>({id,demand:demandFor(m,id,{}),profit:id==='1'?10000:100}))
@@ -50,11 +82,13 @@ async function test(b,width,offline){
  await p.selectOption('#rank','cost')
  await p.selectOption('#budget','0')
  await card.locator('summary').click()
+ assert.match(await card.innerText(),/保留 10% 報酬/)
  assert.match(await card.innerText(),/近 7 天日低中位價/)
  assert.match(await card.innerText(),/近 30 天日低中位價/)
  const title=await card.locator('h2').innerText()
  await card.locator('details button').click()
  assert((await p.innerText('#rows')).includes(title))
+ assert.match(await p.innerText('#rows'),/低價區均價/)
  await p.fill('#filter','銅礦石')
  assert.match(await p.innerText('#rows'),/銅礦石[\s\S]*#2770/)
  const path=async kind=>{
@@ -95,6 +129,13 @@ async function test(b,width,offline){
  await p.fill('#batch','2')
  await p.locator('#batch').blur()
  assert.match(await copper.innerText(),/銅礦石 × 2/)
+ await path('salvage')
+ await first.locator('summary').click()
+ assert.match(await first.innerText(),/整批成品稅後售值/)
+ assert.match(await first.innerText(),/每件分解機率/)
+ assert(await p.evaluate(()=>analysis.salvage.every(x=>[2,4].includes(market.names[x.id][1]))))
+ await p.fill('#batch','1')
+ await p.locator('#batch').blur()
  await path('green')
  await first.locator('summary').click()
  assert.match(await first.innerText(),/直接賣店/)
@@ -184,6 +225,22 @@ async function test(b,width,offline){
  await p.click('#erase')
  await wait('已清除')
  await p.reload();await p.click('#go-upload');await wait('請選擇')
+ await p.evaluate(()=>{location.hash='salvage'})
+ await p.waitForSelector('#research')
+ assert.equal(await p.inputValue('#category'),'salvage')
+ await p.evaluate(()=>{location.hash='vendor'})
+ await p.waitForSelector('#vendor[open]')
+ // Exercise the mature state without injecting sales into persistent data.
+ const mature=await p.evaluate(()=>{
+   const m={names:{1:['測試布',7]},depth:{1:[[100,5],[180,20],[190,10]]},prices:{1:[100,35]},stamps:['2026-01-01']}
+   const check=units=>{
+     m.flow={1:[43200,units,0,units*160]}
+     const rows=findDeals(m,quoteBook(m,{}),0,'profit')
+     return [rows[0].turnover,rows[0].target]
+   }
+   return [check(1),check(5)]
+ })
+ assert.deepEqual(mature,[[-1,179],[1,160]])
  await p.evaluate(()=>{location.hash='cross'})
  await p.waitForSelector('#cross')
  assert.deepEqual(errors,[])

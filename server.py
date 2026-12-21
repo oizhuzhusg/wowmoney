@@ -1,6 +1,7 @@
 from datetime import date,datetime,timezone,timedelta
 from snapshot import summary
 from daily import daily_lows
+from sales import recent_flow
 from activity import inventory_activity
 from opportunities import inputs
 import hashlib,json,sqlite3,time,re,os,threading,sys
@@ -33,7 +34,7 @@ def house(db):
             history.setdefault(stamp,{})[item]=low
         return dict(stamps=[x[0] for x in stamps],prices=prices,depth=depth,
                     daily=daily_lows(db,stamps[0][1]) if stamps else {},
-                    activity=inventory_activity(c),history=list(history.items())[:48])
+                    flow=recent_flow(c,time.time()),activity=inventory_activity(c),history=list(history.items())[:48])
 
 def market(offline=False):
     names=slots/'names.json'
@@ -72,7 +73,7 @@ def validate(obj):
                 last=a
 
 def page(offline=False):
-    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market(offline),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+';').replace('/*ANALYSIS*/',(ROOT/'analysis.js').read_text()).replace('/*DEALS*/',(ROOT/'deals.js').read_text()).replace('/*CROSS*/',(ROOT/'cross.js').read_text()).replace('/*IMPORT*/',(ROOT/'import.js').read_text())
+    return (ROOT/'page.html').read_text().replace('/*BOOT*/','const offline='+json.dumps(offline)+',market='+json.dumps(market(offline),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+';').replace('/*ANALYSIS*/',(ROOT/'analysis.js').read_text()).replace('/*DEALS*/',(ROOT/'deals.js').read_text()).replace('/*VENDOR*/',(ROOT/'vendor.js').read_text()).replace('/*CROSS*/',(ROOT/'cross.js').read_text()).replace('/*IMPORT*/',(ROOT/'import.js').read_text())
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,data,mime='application/json'):
