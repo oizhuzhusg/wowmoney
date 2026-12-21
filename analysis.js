@@ -171,7 +171,17 @@ function evaluate(m,book,batch){
    const suspect=row.risk||materialRisk
    green.push({id,group:cls===2?'武器':'護甲',level,parts,vendor,...estimate,cost,suspect,thin,good:profit>0&&!thin&&vendor!=null&&value>vendor&&!suspect})
  }
+ const deliveries=new Map()
  for(const [key,quest,group,items] of m.quests){
+   const signature=JSON.stringify([quest,items])
+   const locations=deliveries.get(signature)
+   if(locations){
+     locations.push({key,group})
+     for(const [id] of items)register(id,'task')
+     continue
+   }
+   const places=[{key,group}]
+   deliveries.set(signature,places)
    const parts=items.map(([id,n])=>({id,n,cost:fillOrder(book[id],n)}))
    for(const {id,n,cost} of parts){
      register(id,'task')
@@ -179,7 +189,7 @@ function evaluate(m,book,batch){
      const value=row?.ref?Math.floor(row.ref*n*.95):null
      const profit=value!=null&&cost!=null?value-cost:null
      const suspect=!!row?.risk
-     task.push({id,key,group,quest,parts,n,cost,value,profit,suspect,good:profit>0&&!suspect&&row.p<=row.ref*.85})
+     task.push({id,key,group,places,quest,parts,n,cost,value,profit,suspect,good:profit>0&&!suspect&&row.p<=row.ref*.85})
    }
  }
  for(const row of Object.values(book)){
@@ -260,7 +270,7 @@ function renderAnalysis(){
      if(skill>0&&(!x.guide.skill||x.guide.skill>skill||x.guide.variant))return false
      if(!matchesRoute(x.guide,$('routeType').value))return false
    }
-   const tokens=[x.guide?.pattern,x.guide?.method,...(x.guide?.route||[]),x.id,x.key,x.group,x.name,titleOf(x.id),x.quest,...[...(x.parts||[]),...(x.outputs||[])].flatMap(p=>[p.id,p.label,titleOf(p.id)])]
+   const tokens=[x.guide?.pattern,x.guide?.method,...(x.guide?.route||[]),x.id,x.key,x.group,x.name,titleOf(x.id),x.quest,...(x.places||[]).flatMap(p=>[p.key,p.group]),...[...(x.parts||[]),...(x.outputs||[])].flatMap(p=>[p.id,p.label,titleOf(p.id)])]
    return tokens.some(v=>v!=null&&(/^\d+$/.test(query)?String(v)===query:String(v).toLowerCase().includes(query)))
  })
  const sort=$('order').value
@@ -290,7 +300,11 @@ function renderAnalysis(){
    }
    add(node,'h2',title)
    if(making)renderGuide(node,x,add)
-   if(kind==='task')add(node,'p',x.quest+' · 需要 '+x.n+' 件')
+   if(kind==='task'){
+     add(node,'p',x.quest+' · 需要 '+x.n+' 件')
+     if(x.places.length>1)add(node,'small',x.places.map(p=>p.group).join(' ／ '))
+     add(node,'button','追蹤材料價格','usage').onclick=()=>openTracker(x.id,'A')
+   }
    if(kind==='green')add(node,'p','物品等級 '+x.level+' · 兩套機率對照')
    if(x.thin)add(node,'small',' · 估售僅一件掛單且歷史不足')
    if(making)add(node,'p','預計產出 '+x.n+' 件 · '+x.parts.length+' 種材料')
@@ -353,7 +367,11 @@ function renderAnalysis(){
      }
      add(detail,'p','機率為長期平均，單次可能虧損。')
    }
-   if(kind==='task')add(detail,'p','任務 #'+x.key+' · 利潤只計本項材料。')
+   if(kind==='task'){
+     pair(detail,'整份材料總成本',cash(x.parts.some(p=>p.cost==null)?null:x.parts.reduce((sum,p)=>sum+p.cost,0)))
+     for(const place of x.places)add(detail,'p','任務 #'+place.key+' · '+place.group)
+     add(detail,'small','同名同材料合併顯示，每次交付只需一份。利潤只計本項材料。')
+   }
    if(making)add(detail,'p','配方 #'+x.key+' · 成品最低 '+cash(row?.p)+' · 估售單價 '+cash(x.unit))
    if(row)add(detail,'p',row.source+' · '+tw(row.t))
    if(kind!=='risk'){

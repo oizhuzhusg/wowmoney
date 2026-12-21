@@ -1,0 +1,40 @@
+<main id="track" hidden>
+<header><h1>價格追蹤與記帳</h1><small id="trackStatus" role="status"></small></header>
+<div class="controls">
+<select id="trackHouse" aria-label="追蹤市場"><option value="A">聯盟</option><option value="N">黑水</option></select>
+<input type="search" id="trackQuery" placeholder="搜尋繁中物品或 ID" aria-label="搜尋追蹤物品">
+<select id="trackItem" aria-label="追蹤物品"></select>
+<select id="period" aria-label="走勢區間"><option value="24h">24 小時快照</option><option value="7">7 日低價</option><option value="30" selected>30 日低價</option></select>
+</div>
+<div id="trackerGrid">
+<section>
+<header><h2 id="trackName"></h2><strong id="trackPrice" class="profit"></strong></header>
+<div id="trackTime" class="age"></div>
+<div id="plot"></div><div id="pointInfo" role="status"></div>
+<p id="coverage"></p>
+<details><summary>查看各次報價</summary><article><table><thead><tr><th>台北時間</th><th>單價</th><th>來源</th></tr></thead><tbody id="points"></tbody></table></article></details>
+</section>
+<section>
+<h2>到價提醒</h2>
+<form class="controls" id="alertForm">
+<label>單價不超過（金） <input id="threshold" type="number" step=".0001" min=".0001" max="9999999" required></label>
+<button id="saveAlert">設定提醒</button></form>
+<p>依最新可買單價判斷。開啟網站時才顯示提醒，離線版使用快照。請先核對掛單時間。</p>
+<div id="watchlist"></div>
+</section>
+</div>
+<section>
+<header><h2>已完成交易</h2><strong id="realized"></strong></header>
+<p>記錄上方物品的同一批買賣。填入整批實付成本與扣費後實收金額，未售出的庫存請勿計入。</p>
+<form class="controls" id="tradeForm">
+<label>交易日期 <input id="soldOn" type="date" required></label>
+<label>件數 <input id="tradeQty" type="number" min="1" max="999999" value="1" required></label>
+<label>總成本（金） <input id="paid" type="number" step=".0001" min="0" max="9999999" required></label>
+<label>實收（金） <input id="received" type="number" step=".0001" min="0" max="9999999" required></label>
+<button id="saveTrade">記一筆</button></form>
+<div class="controls"><select id="scope" aria-label="交易範圍"><option value="all">全部交易</option><option value="house">目前市場</option><option value="item">目前市場及物品</option></select>
+<button id="ledgerExport">匯出交易 CSV</button></div>
+<article><table><thead><tr><th>日期</th><th>市場及物品</th><th>件數</th><th>總成本</th><th>實收</th><th>淨利</th><th>操作</th></tr></thead><tbody id="tradeRows"></tbody></table></article>
+</section>
+<p>提醒和交易只存在目前瀏覽器。清除網站資料前請匯出交易紀錄。</p>
+</main>

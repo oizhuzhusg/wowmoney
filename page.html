@@ -62,11 +62,25 @@ dialog{color:inherit;background:#131f30;border:1px solid #455773;border-radius:1
 dialog::backdrop{background:#050810cc}
 dialog select{max-width:100%}
 #trialStats{white-space:pre-line;color:#91dfcc}
+#trackerGrid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px}
+#trackerGrid section{margin:0;min-width:0}
+#track input[type=number]{width:126px}
+#trackItem{max-width:min(100%,330px)}
+#plot{margin-top:20px}
+#plot svg{display:block;width:100%;overflow:visible;touch-action:pan-y}
+#plot circle{cursor:pointer}
+#plot circle:focus{outline:none;stroke:white;stroke-width:3}
+#pointInfo,#realized,#trackStatus{color:#86e2cf}
+#alertBanner{margin:12px 0;background:#103230;color:#9cebd5;border-color:#397b71;text-align:left}
+#watchlist>div{border-top:1px solid #334257;padding:10px 0}
+#watchlist button{padding:5px 10px;margin:4px 6px 0 0}
+@media(max-width:800px){#trackerGrid{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟角色</span></header>
-<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-upload">匯入掃描</button></nav>
+<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
 <main id="home">
 <header><h1>今日撿漏</h1><span id="score" role="status"></span></header>
+<button hidden id="alertBanner"></button>
 <details id="vendor">
 <summary id="vendorSummary">賣店撿漏</summary>
 <div class="controls">
@@ -119,6 +133,7 @@ dialog select{max-width:100%}
 <p>只列兩邊都有掛單的消耗品與材料，排除疑似誘單。按檔買足後，以賣方市場最低價少 1 銅試算，有歷史日低中位價時以它為上限。假設全數售出，未計流標押金。費率是估值，請先確認遊戲內費率、搬貨限制與掛單。</p>
 <div id="routes"></div><button id="moreRoutes">再看 12 筆</button>
 </main>
+/*TRACK_HTML*/
 <section id="upload" hidden><small>01　遊戲掃描</small><h1>匯入拍賣行行情</h1>
 <p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
 <input id="files" type="file" accept=".lua" multiple aria-label="選取存檔">
@@ -159,9 +174,10 @@ let saved={},pending={},key='',limit=30,seq=0
 /*DEALS*/
 /*CROSS*/
 /*VENDOR*/
+/*TRACK_JS*/
 $('house').onchange=()=>{limit=30;draw(false)}
 function draw(refresh=true){
- if(refresh){updateAnalysis();showDeals();showVendor();if(!$("cross").hidden)renderCross()}
+ if(refresh){updateAnalysis();showDeals();showVendor();refreshTracker();if(!$("cross").hidden)renderCross()}
  const neutral=$('house').value==='N',m=neutral?market.neutral:market
  const neutralBook=neutral?quoteBook(m,neutralFiles()):null
  const uploaded=neutral?saved.NDF||saved.NAU:saved.DF||saved.AU
@@ -211,6 +227,10 @@ function draw(refresh=true){
      demand.textContent=sales.perDay==null?'銷量待估 · 已觀測 '+Math.floor(sales.hours)+'/12 小時':
         '推估日銷 '+sales.perDay.toFixed(1)+' 件 · 推估均價 '+cash(sales.average)
      cell.append(estimate,demand)
+     const track=document.createElement('button')
+     track.className='usage';track.textContent='走勢與提醒'
+     track.onclick=()=>openTracker(x.id,neutral?'N':'A')
+     cell.append(track)
    }
    const links=[['task',usage?.task,'任務'],['craft',usage?.craft,'用途'],['green',market.de[x.id],'分解']]
    for(const [kind,ok,text] of links)if(ok){
@@ -284,6 +304,7 @@ $('unknown').onchange=$('filter').oninput=()=>{limit=30;draw(false)}
 $('more').onclick=()=>{limit+=30;draw(false)}
 updateAnalysis();showDeals();showVendor()
 function openRecipe(){
+ if(location.hash==='#track')return switchTab('track')
  if(location.hash==='#buffer'){
    goAnalysis('salvage')
    $('deFilter').value='buffer'

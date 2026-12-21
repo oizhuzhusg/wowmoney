@@ -85,6 +85,7 @@ function showDeals(){
      add(card,'div',x.turnover>0?'建議最多買首檔 '+x.n+' 件':'建議暫緩 · 首檔超過兩天推估銷量',x.turnover>0?'demand':'age')
    }
    pair(card,'轉售參考單價',coins(x.target))
+   add(card,'button','走勢與提醒','usage').onclick=()=>openTracker(x.id,'A')
    const more=add(card,'details','')
    more.dataset.id=x.id;more.open=expanded.has(x.id)
    add(more,'summary','查看掛單及歷史價')
@@ -109,13 +110,14 @@ function showDeals(){
  $('expand').hidden=list.length<=visible
 }
 function switchTab(id){
- for(const tab of ['home','research','compare','cross','upload']){
+ for(const tab of ['home','research','compare','cross','track','upload']){
    $(tab).hidden=tab!==id
    $('go-'+tab).setAttribute('aria-pressed',String(tab===id))
  }
+ if(id==='track')renderTracker()
  if(id==='cross')renderCross()
  window.scrollTo(0,0)
 }
-for(const id of ['home','research','compare','cross','upload'])$('go-'+id).onclick=()=>{switchTab(id);if(id==='research')renderAnalysis()}
+for(const id of ['home','research','compare','cross','track','upload'])$('go-'+id).onclick=()=>{switchTab(id);if(id==='research')renderAnalysis()}
 for(const id of ['rank','budget','mode','repeat','belowMedian'])$(id).onchange=()=>{visible=6;showDeals()}
 $('expand').onclick=()=>{visible+=6;showDeals()}
