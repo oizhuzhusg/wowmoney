@@ -147,11 +147,13 @@ dialog select{max-width:100%}
 <p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
 <details id="watchBox">
 <summary>Windows 自動同步 · Chrome / Edge</summary>
-<p>選擇帳號層級的 SavedVariables 資料夾。網站只讀取上面兩個檔名，在瀏覽器解析，確認後自動上傳報價。遊戲掃描後輸入 /reload。分頁開啟時約每 15 秒檢查，背景可能延遲。重新整理或關閉會停止，不會自動在遊戲內掃描。</p>
+<p>直接選取一或兩個插件存檔，或選帳號層級的 SavedVariables 資料夾。網站只讀取上面兩個檔名，在瀏覽器解析，確認後自動上傳報價。遊戲掃描後輸入 /reload。分頁開啟時約每 15 秒檢查，背景可能延遲。重新整理或關閉會停止，不會自動在遊戲內掃描。</p>
 <div class="controls" id="watchActions">
+<button id="watchFiles" disabled>選擇檔案同步</button>
 <button id="watchPick" disabled>選擇資料夾</button><button id="watchStart" hidden>確認市場並啟動同步</button>
 <button id="watchNow" hidden>立即檢查</button><button id="watchStop" hidden>停止同步</button>
 </div>
+<p>看到「system files」？取消資料夾選擇，改用「選擇檔案同步」。若仍被擋，將兩個 .lua 複製到「文件」內的新資料夾，再用下方手動匯入。副本需每次掃描後重新複製。</p>
 <p id="watchStatus" role="status"></p></details>
 <p>手動匯入</p>
 <input id="files" type="file" accept=".lua" multiple aria-label="選取存檔">
@@ -295,7 +297,7 @@ $('files').onchange=async()=>{
  }catch(e){if(run===seq)$('status').textContent=e.message}
 }
 async function sync(method){
- $('watchPick').disabled=true
+ $('watchFiles').disabled=$('watchPick').disabled=true
  $('send').disabled=$('files').disabled=$('erase').disabled=$('confirm').disabled=true
  try{
    if(offline){

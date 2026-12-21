@@ -375,7 +375,7 @@ async function test(b,width,offline){
        if(!['DungeonsForeverProf.lua','Auctionator.lua'].includes(name))throw Error('Unexpected file')
        return {getFile:async()=>new File([name==='Auctionator.lua'?mockFolder.au:mockFolder.df],name,{lastModified:mockFolder.version})}
      }})
-     $('watchActions').hidden=false
+     $('watchActions').hidden=$('watchPick').hidden=$('watchFiles').hidden=false
    },[df,au])
    let posts=0
    p.on('request',r=>{if(r.url().endsWith('/scan')&&r.method()==='POST')posts++})
@@ -409,7 +409,34 @@ async function test(b,width,offline){
    await p.waitForSelector('#watchStart')
    await p.click('#watchStop')
    assert(await p.isHidden('#watchStop'))
+   await p.evaluate(([df,au])=>{
+     window.showDirectoryPicker=async()=>{throw new DOMException('system files','AbortError')}
+     window.showOpenFilePicker=async()=>[{name:'unrelated.lua',getFile:()=>{throw Error('unexpected read')}}]
+     Object.assign(mockFolder,{df,au})
+   },[df,au])
+   await p.click('#watchPick')
+   assert.match(await p.innerText('#watchStatus'),/選擇檔案同步/)
+   await p.click('#watchFiles')
+   assert.match(await p.innerText('#watchStatus'),/只可選取/)
+   await p.evaluate(()=>{
+     window.showOpenFilePicker=async()=>addonFiles.map(name=>({name,getFile:async()=>
+       new File([name==='Auctionator.lua'?mockFolder.au:mockFolder.df],name,{lastModified:mockFolder.version})}))
+   })
+   await p.click('#watchFiles')
+   await p.waitForSelector('#watchStart')
+   assert(await p.isDisabled('#watchPick'))
    assert.equal(posts,baseline+1)
+   await p.click('#watchStart')
+   await p.waitForFunction(()=>watcher?.running&&!watcher.busy)
+   assert.equal(await p.evaluate(()=>saved.DF[2770][1]),75)
+   await p.evaluate(async()=>{
+     mockFolder.df=mockFolder.df.replace('{75,2}','{73,2}')
+     mockFolder.version++
+     await pollWatch();await pollWatch()
+   })
+   assert.equal(await p.evaluate(()=>saved.DF[2770][1]),73)
+   await p.click('#watchStop')
+   assert(await p.isEnabled('#files'))
  }else assert(await p.isHidden('#watchActions'))
  p.once('dialog',d=>d.accept())
  await p.click('#erase')
