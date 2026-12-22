@@ -68,6 +68,7 @@ function renderHaul(){
  updateRun()
 }
 function renderFarm(){
+ renderHunts()
  const target=$('farmCards'),query=$('farmSearch').value.trim()
  const kind=$('farmKind').value,skill=+$('farmSkill').value
  const rows=[]
@@ -106,3 +107,57 @@ for(const group of Object.keys(gathering))$('farmKind').add(new Option(group,gro
 for(const id of ['farmKind','farmSkill','farmSearch'])$(id).oninput=renderFarm
 $('minutes').oninput=$('expenses').oninput=updateRun
 $('farmReset').onclick=()=>{haul.clear();$('expenses').value=0;renderFarm()}
+
+// Farmer Joe Data.lua line numbers, item, expected units per 100 kills, location, mob, advice.
+// Only use reported drop assumptions. Never import US prices or quoted hourly returns.
+const hunts=[
+ [1759,7080,15,'費伍德森林 · 鐵木森林','水元素 53–54','沿鐵木洞穴外綠色水池繞圈，寵物先接怪，站岸上射擊。水池有人清場可南下刷火元素。'],
+ [1568,7080,5,'東瘟疫之地 · 米雷達爾湖','水元素 55–56','沿南部湖岸逐隻拉上岸，別下水追怪。鐵木森林人多時可改來這裡。'],
+ [1663,7077,31,'費伍德森林 · 碎痕谷','火元素 51–54','鐵木森林南側，沿谷地外圍單拉。火焰精華與元素火焰另計。'],
+ [1591,8394,63,'詛咒之地 · 巨槌要塞南側','石化蜥蜴 51–52','讓寵物先接觸，保持遠距離。大腦是任務交付品，先確認需求，避免囤貨。'],
+ [1615,14256,14,'艾薩拉 · 北岸 52,18 至 65,18','雷加什薩特 51–55','沿營地邊緣單拉，以冰凍陷阱控第二隻。注意背後重生，符文布另計。'],
+ [1830,14256,10,'詛咒之地 · 57,50','惡魔守衛 54–55','只拉外圍非精英哨兵，讓寵物先建立仇恨。可順便收符文布。'],
+ [1808,7078,5.8,'安戈洛環形山 · 火羽山','火元素 53–54','沿山腳繞圈，用寵物把單隻引下斜坡，避免山石擋住視線。'],
+ [2103,7082,4.5,'希利蘇斯 · 41,58','旋風戰士 57–59','先清出身後走道，保持射擊距離。等級偏高，注意巡邏怪。'],
+ [1247,4338,null,'塔納利斯 · 落帆海灣','南海海盜 43–47','從加基森往東南穿過洞穴，沿海灘清營地外圈。想省心可選這裡，另有零錢與賣店收入。']
+]
+function huntRank(quotes,m){
+ const routes=hunts.map(([line,id,units,zone,mob,tip])=>{
+   const q=quotes[id],unit=farmUnit(m.names[id],q)
+   const price=q&&!q.risk&&!unit.shop&&unit.price>0&&(q.qty>1||q.ref)?unit.price:null
+   const [,drops=0,steps=0]=m.activity?.[id]||[]
+   const stale=offline||!q||Date.now()-q.t>=900000
+   const value=units&&price?Math.floor(units*price):null
+   const caution=id===8394?'任務品，需求有限':!q?.ref?'日低價不足 7 天':steps<6||drops<2?'庫存變化樣本少':''
+   return {line,id,units,zone,mob,tip,q,price,drops,steps,stale,value,caution}
+ })
+ return routes.sort((a,b)=>Number(b.value!=null)-Number(a.value!=null)||
+   Number(!!a.caution)-Number(!!b.caution)||Number(a.stale)-Number(b.stale)||b.value-a.value)
+}
+function renderHunts(){
+ const target=$('huntCards')
+ target.replaceChildren()
+ for(const [i,r] of huntRank(book,market).entries()){
+   const card=trackNode(target,'section',''),q=r.q
+   const prefix=!i&&r.value&&!r.stale&&!r.caution?'優先考慮 · ':''
+   trackNode(card,'small',prefix+r.zone)
+   trackNode(card,'h2',r.mob)
+   trackNode(card,'strong',r.value?'每百隻約 '+cash(r.value):!r.units?'輕鬆備選 · 缺掉率':'報價不足或異常','profit')
+   trackNode(card,'div',titleOf(r.id)+(r.units?' × 約 '+r.units+' 件／百隻':''))
+   if(q){
+     trackNode(card,'div','最低掛單 '+cash(q.p)+' · 庫存 '+q.qty)
+     if(r.price){
+       trackNode(card,'div','稅後估值 '+cash(r.price)+'／件')
+       if(materialPrice(q)<q.p*.8)trackNode(card,'div','掛價偏高 · 已按較低參考價計算','age')
+     }
+     if(r.steps)trackNode(card,'div','24 小時內庫存下降 '+r.drops+' / '+r.steps+' 次')
+     trackNode(card,'div',q.source+' · '+tw(q.t)+(r.stale?' · 請核價':''),'age')
+   }
+   if(r.caution)trackNode(card,'div',r.caution+' · 僅供參考','age')
+   trackNode(card,'p',r.tip)
+   trackNode(card,'button','查價格走勢','usage').onclick=()=>openTracker(r.id,'A')
+   const link=trackNode(card,'a','攻略資料')
+   link.href='https://github.com/DismasAU/Farmer_Joe/blob/212e1b7bf9717156d03b7c3eef62f9cb48ed5b6b/Data.lua#L'+r.line
+   link.target='_blank';link.rel='noopener noreferrer'
+ }
+}
