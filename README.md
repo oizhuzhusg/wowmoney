@@ -22,7 +22,8 @@
 
 - `#rare` 比較經典版與 Forever Goldmaker 分解估值。缺少任一適用模型、缺報價或賣店價為零時不列入推薦。購買前請在遊戲確認裝備可分解。
 - `#farm` 可依技能、地區和材料篩選。輸入實際數量、時間與支出，按扣手續費後的估售價與賣店價擇高試算時薪。技能與地區取自經典版參考，一般收穫只保留在目前分頁。
-- 60 級獸王獵人單刷區涵蓋 14 個地點。剝皮技能預設 300，可調整或只看能剝的地點。以 [Farmer Joe](https://github.com/DismasAU/Farmer_Joe/blob/212e1b7bf9717156d03b7c3eef62f9cb48ed5b6b/Data.lua) 彙整的主掉落率覆蓋經典版同物品數量，可切換純經典版。只有提供擊殺速度的路線才顯示換算時薪，未驗證台服掉率或剝皮耗時。
+- 60 級獸王獵人單刷區涵蓋 14 個地點。剝皮技能預設 300，可調整或只看能剝的地點。以 [Farmer Joe](https://github.com/DismasAU/Farmer_Joe/blob/212e1b7bf9717156d03b7c3eef62f9cb48ed5b6b/Data.lua) 彙整的主掉落率覆蓋經典版同物品數量，可切換純經典版。預設按每小時收益比較。攻略速度僅作可選上限，職業與台服掉率未驗證。
+- 使用 `python3 spawn_routes.py cache/classic.sql.gz` 從下述 ClassicDB 的 Full_DB 壓縮檔重建 spawnStats。以每種代表怪為圓心找半徑 150 碼最密集的一組，取最近鄰巡迴各起點的最短平面路程。共用點假設等機率。時間模型取每小時清怪能力、刷新供應量及可用攻略速度的最低值，乘本服每隻估值再扣每小時支出。預設每隻戰鬥拾取 20 秒、跑速 7 碼／秒、剝皮 3 秒，均為情境假設。估算未包含動態刷新、地形、其他種類與實際玩家搶怪行為。
 - farming.js 的 huntLoot 對應 [ClassicDB z2815](https://github.com/cmangos/classic-db/tree/master/Full_DB) 代表怪物編號。每百隻零錢取 creature_template 的最低與最高銅幣均值乘 100。creature_loot_template 和 skinning_loot_template 的直接掉落取機率百分數乘平均堆疊，略過條件、世界掉落、低於 0.5% 或無法核對的品項。剝皮門檻以最高怪等乘 5 估算。
 - 每種掉落取台服保守稅後估值與永恆賣店價較高者。剝皮為總額內含項。皮革及鱗片以直接出售計價，製皮成品收益僅在專業製作分析顯示。
 

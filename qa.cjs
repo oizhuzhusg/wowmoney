@@ -293,6 +293,27 @@ async function test(b,width,offline){
  assert.match(await water.innerText(),/水之精華 × 7.17/)
  await p.selectOption('#lootModel','mixed')
  assert.match(await water.innerText(),/水之精華 × 15/)
+ assert.equal(await p.inputValue('#huntSort'),'hour')
+ const speeds=await p.evaluate(()=>{
+   const solo=huntSpeed(9698,2055,true)
+   const duo=huntSpeed(9698,2055,true,{players:2})
+   const fast=huntSpeed(9698,2055,true,{refresh:.5})
+   const cat=huntSpeed(7431,1937,true)
+   const plain=huntSpeed(7431,1937,false)
+   return [solo.limit,solo.rate,duo.rate*2,fast.rate>solo.rate,cat.rate<plain.rate,
+     huntSpeed(6505,1639,true).rate,huntSpeed(6505,1639,false).rate,
+     huntSpeed(9879,1663,false).share]
+ })
+ assert.deepEqual(speeds,['刷新與競爭',7*3600/520,7*3600/520,true,true,100,100,.5])
+ await p.click('#paceOptions summary')
+ const scorpion=p.locator('#huntCards section').filter({hasText:'火尾蠍'})
+ await p.selectOption('#hunters','2')
+ assert.match(await scorpion.innerText(),/24.2 隻/)
+ await p.selectOption('#hunters','1')
+ await p.fill('#huntExpenses','1')
+ assert(await p.evaluate(()=>huntRank(book,market,{expenses:10000}).every(r=>r.hour===Math.floor(r.speed.rate*r.value/100)-10000)))
+ await p.fill('#huntExpenses','0')
+ await p.selectOption('#huntSort','kills')
  await p.selectOption('#huntSort','hour')
  assert.match(await p.locator('#huntCards section').first().innerText(),/隻／時/)
  await water.getByText('查價格走勢').click()

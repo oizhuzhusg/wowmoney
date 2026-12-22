@@ -149,6 +149,27 @@ const huntLoot={
 // Rates quoted for these routes only. Do not extrapolate to unrelated camps.
 const huntPace={1759:70,1568:165,1663:70,1591:70,1615:75,1247:80,1639:100,1937:140}
 
+// ClassicDB z2815: densest 150-yard cluster, respawn seconds, loop yards per
+// target, optional share of the spawn pool. Rebuild with spawn_routes.py.
+const spawnStats={
+ 7132:[12,300,55],8520:[10,345,73.1],9879:[17,300,56.2,.5],
+ 5991:[3,300,91.8],6200:[7,333,57.8],6011:[2,300,92.1],
+ 6520:[6,300,103.8],11745:[2,300,91.4],7855:[22,300,41.1],
+ 1815:[13,315,60.6],6505:[17,300,63.1],7431:[13,333,68.4],
+ 7458:[20,333,51.6],9698:[7,500,76.1]
+}
+function huntSpeed(npc,line,skin,{fight=20,skinTime=3,players=1,refresh=1,guideCap=true}={}){
+ const [points,seconds,distance,share=1]=spawnStats[npc]
+ const walk=distance/7,peel=skin?skinTime:0,respawn=seconds*refresh
+ const capacity=3600/(fight+walk+peel)
+ const supply=points*share*3600/((respawn+fight)*players)
+ // Guide speeds are already end-to-end figures, so never subtract time from them.
+ const guide=huntPace[line]
+ const rate=Math.min(capacity,supply,guideCap&&guide?guide:Infinity)
+ const limit=rate===supply?'刷新與競爭':rate===capacity?'擊殺與移動':'攻略速度上限'
+ return {points,share,respawn,walk,peel,guide,limit,rate}
+}
+
 function lootLine(id,qty,skin,quotes,m){
  const q=quotes[id],item=m.names[id]
  const vendor=item?.[2]==='forever'?item[6]||0:0
@@ -159,7 +180,7 @@ function lootLine(id,qty,skin,quotes,m){
    stale:sale>vendor&&(offline||Date.now()-q.t>=900000)}
 }
 
-function huntRank(quotes,m,{skill=300,classic=false,only=false,byHour=false}={}){
+function huntRank(quotes,m,{skill=300,classic=false,only=false,byHour=false,tempo={},expenses=0}={}){
  const routes=[]
  for(const [line,id,units,zone,mob,tip] of hunts){
    const [npc,coin,need,drops,skins]=huntLoot[line]
@@ -171,15 +192,16 @@ function huntRank(quotes,m,{skill=300,classic=false,only=false,byHour=false}={})
    const sum=fn=>lines.reduce((acc,l)=>acc+(fn(l)?l.value:0),0)
    const vendor=sum(l=>l.shop),auction=sum(l=>!l.shop),peeled=sum(l=>l.skin)
    const value=coin+vendor+auction
-   const pace=huntPace[line],hour=pace?Math.floor(value*pace/100):null
+   const speed=huntSpeed(npc,line,skin,tempo)
+   const hour=Math.floor(value*speed.rate/100)-expenses
    const stale=offline||lines.some(l=>l.stale)
    const caution=id===8394||lines.some(l=>{
      const [,down=0,steps=0]=m.activity?.[l.id]||[]
      return !l.shop&&l.value>=value*.25&&(m.names[l.id]?.[1]===12||!quotes[l.id]?.ref||steps<6||down<2)
    })
-   routes.push({line,id,npc,zone,mob,tip,need,skin,lines,coin,vendor,auction,peeled,value,stale,caution,pace,hour})
+   routes.push({line,id,npc,zone,mob,tip,need,skin,lines,coin,vendor,auction,peeled,value,stale,caution,speed,hour})
  }
- return routes.sort((a,b)=>(byHour?Number(!!b.pace)-Number(!!a.pace):0)||
+ return routes.sort((a,b)=>
    Number(a.caution)-Number(b.caution)||Number(a.stale)-Number(b.stale)||
    (byHour?b.hour-a.hour:0)||b.value-a.value)
 }
@@ -189,20 +211,32 @@ function renderHunts(){
  target.replaceChildren()
  const byHour=$('huntSort').value==='hour'
  const options={skill:+$('skinSkill').value,only:$('skinOnly').checked,classic:$('lootModel').value==='classic',byHour}
+ if([...$('paceOptions').querySelectorAll('input')].some(x=>!x.validity.valid)){
+   target.textContent='請填寫有效的時間與每小時支出。'
+   return
+ }
+ options.tempo={fight:+$('killTime').value,skinTime:+$('peelTime').value,players:+$('hunters').value,
+   refresh:+$('respawn').value,guideCap:$('capPace').checked}
+ options.expenses=asCopper('huntExpenses')
  const routes=huntRank(book,market,options)
  if(!routes.length)target.textContent='目前地點需要剝皮 245 以上，請調整技能或取消篩選。'
  for(const r of routes){
    const card=trackNode(target,'section','')
    trackNode(card,'small',r.zone)
    trackNode(card,'h2',r.mob)
-   trackNode(card,'strong','每百隻約 '+cash(r.value),'profit')
+   const s=r.speed
+   trackNode(card,'strong','估計 '+(r.hour/10000).toFixed(2)+' 金／時','profit')
+   trackNode(card,'div','約 '+s.rate.toFixed(1)+' 隻／時 · 受限於'+s.limit)
+   trackNode(card,'div',s.points+' 個刷新點'+(s.share<1?'（共用）':'')+' · 約 '+Math.round(s.respawn)+' 秒重生')
+   trackNode(card,'div','每隻移動 '+s.walk.toFixed(1)+' 秒'+(r.skin?' · 剝皮 '+s.peel+' 秒':''))
+   if(s.guide)trackNode(card,'small',(r.line===1568?'玩家紀錄約 3 小時 500 隻，職業不明':'攻略估計 '+s.guide+' 隻／時')+(options.tempo.guideCap?'':'（未限速）'))
+   trackNode(card,'p','每百隻合計 '+cash(r.value))
    trackNode(card,'div','拍賣稅後 '+cash(r.auction)+' · 賣店 '+cash(r.vendor))
    trackNode(card,'div','拾取零錢 '+cash(r.coin))
    if(r.need){
      trackNode(card,'b','剝皮 '+r.need+(r.skin?' · 已含 '+cash(r.peeled):' · 技能不足，未計'))
      if(r.skin)trackNode(card,'div',r.lines.filter(l=>l.skin).slice(0,2).map(l=>titleOf(l.id)+' × '+Number(l.qty.toFixed(1))).join('、'))
    }
-   trackNode(card,'p',r.pace?'攻略速度 '+r.pace+' 隻／時 → 約 '+cash(r.hour)+'／時':'缺少擊殺速度，僅比較每百隻')
    if(r.caution)trackNode(card,'div','主要收入依賴任務品或樣本偏少，僅供參考','age')
    if(r.stale)trackNode(card,'div','含快照或超過 15 分鐘的報價，請核價','age')
    const panel=trackNode(card,'details','')
@@ -224,4 +258,4 @@ function renderHunts(){
    link.target='_blank';link.rel='noopener noreferrer'
  }
 }
-for(const id of ['skinSkill','skinOnly','lootModel','huntSort'])$(id).oninput=renderHunts
+for(const id of ['skinSkill','skinOnly','lootModel','huntSort','paceOptions'])$(id).oninput=renderHunts
