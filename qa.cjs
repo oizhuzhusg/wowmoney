@@ -517,7 +517,7 @@ async function test(b,width,offline){
    await p.evaluate(async()=>{await pollWatch();await pollWatch()})
    assert.equal(posts,baseline)
    await p.evaluate(async()=>{
-     mockFolder.df=mockFolder.df.replace('{75,2}','{74,2}')
+     mockFolder.df=mockFolder.df.replace('[2770]={p=83,d={{75,2}', '[2770]={p=83,d={{74,2}')
      mockFolder.version++
      await pollWatch()
    })
@@ -561,7 +561,7 @@ async function test(b,width,offline){
    await p.waitForFunction(()=>watcher?.running&&!watcher.busy)
    assert.equal(await p.evaluate(()=>saved.DF[2770][1]),75)
    await p.evaluate(async()=>{
-     mockFolder.df=mockFolder.df.replace('{75,2}','{73,2}')
+     mockFolder.df=mockFolder.df.replace('[2770]={p=83,d={{75,2}', '[2770]={p=83,d={{73,2}')
      mockFolder.version++
      await pollWatch();await pollWatch()
    })

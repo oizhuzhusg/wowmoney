@@ -108,6 +108,14 @@ def page(offline=False):
     return html.replace('/*BOOT*/', 'const offline='+json.dumps(offline)+',market='+payload+';')
 
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        # send_response logs before sending headers. A detached terminal may
+        # close stderr while the server is still accepting requests.
+        try:
+            super().log_message(format, *args)
+        except (OSError, ValueError):
+            pass
+
     def reply(self,status,data,mime='application/json'):
         body=(json.dumps(data) if mime=='application/json' else data).encode()
         self.send_response(status)
