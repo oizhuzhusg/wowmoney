@@ -113,51 +113,115 @@ $('farmReset').onclick=()=>{haul.clear();$('expenses').value=0;renderFarm()}
 const hunts=[
  [1759,7080,15,'費伍德森林 · 鐵木森林','水元素 53–54','沿鐵木洞穴外綠色水池繞圈，寵物先接怪，站岸上射擊。水池有人清場可南下刷火元素。'],
  [1568,7080,5,'東瘟疫之地 · 米雷達爾湖','水元素 55–56','沿南部湖岸逐隻拉上岸，別下水追怪。鐵木森林人多時可改來這裡。'],
- [1663,7077,31,'費伍德森林 · 碎痕谷','火元素 51–54','鐵木森林南側，沿谷地外圍單拉。火焰精華與元素火焰另計。'],
+ [1663,7077,31,'費伍德森林 · 碎痕谷','火元素 51–54','鐵木森林南側，沿谷地外圍單拉。也會掉火焰精華與元素火焰。'],
  [1591,8394,63,'詛咒之地 · 巨槌要塞南側','石化蜥蜴 51–52','讓寵物先接觸，保持遠距離。大腦是任務交付品，先確認需求，避免囤貨。'],
- [1615,14256,14,'艾薩拉 · 北岸 52,18 至 65,18','雷加什薩特 51–55','沿營地邊緣單拉，以冰凍陷阱控第二隻。注意背後重生，符文布另計。'],
+ [1615,14256,14,'艾薩拉 · 北岸 52,18 至 65,18','雷加什薩特 51–55','沿營地邊緣單拉，以冰凍陷阱控第二隻。注意背後重生，也能收符文布。'],
  [1830,14256,10,'詛咒之地 · 57,50','惡魔守衛 54–55','只拉外圍非精英哨兵，讓寵物先建立仇恨。可順便收符文布。'],
  [1808,7078,5.8,'安戈洛環形山 · 火羽山','火元素 53–54','沿山腳繞圈，用寵物把單隻引下斜坡，避免山石擋住視線。'],
  [2103,7082,4.5,'希利蘇斯 · 41,58','旋風戰士 57–59','先清出身後走道，保持射擊距離。等級偏高，注意巡邏怪。'],
- [1247,4338,null,'塔納利斯 · 落帆海灣','南海海盜 43–47','從加基森往東南穿過洞穴，沿海灘清營地外圈。想省心可選這裡，另有零錢與賣店收入。']
+ [1247,4338,null,'塔納利斯 · 落帆海灣','南海海盜 43–47','從加基森往東南穿過洞穴，沿海灘清營地外圈。想省心可選這裡，另有零錢與賣店收入。'],
+ [1735,15419,null,'西瘟疫之地 · 33,61','生病的黑熊 51–52','沿西側山坡找落單的熊，寵物先接怪，剝皮後再移動。'],
+ [1639,4304,null,'安戈洛環形山 · 東南側','暴掠龍 48–49','沿林地外緣清低等恐龍，避開巡邏的魔暴龍。'],
+ [1937,15422,null,'冬泉谷 · 霜刀石','霜刃豹 56–57','從山腳往上繞，優先拉普通霜刃豹，注意潛行怪。'],
+ [1985,8170,null,'冬泉谷 · 66.5,42.5','冰草雪人 55–56','從永望鎮往東，先清洞口再進洞，避免在狹窄處連拉。'],
+ [2055,15408,null,'燃燒平原 · 26,57','火尾蠍 56–57','沿西側空地繞圈，避開附近龍類，先撿毒囊再剝蠍鱗。']
 ]
-function huntRank(quotes,m){
- const routes=hunts.map(([line,id,units,zone,mob,tip])=>{
-   const q=quotes[id],unit=farmUnit(m.names[id],q)
-   const price=q&&!q.risk&&!unit.shop&&unit.price>0&&(q.qty>1||q.ref)?unit.price:null
-   const [,drops=0,steps=0]=m.activity?.[id]||[]
-   const stale=offline||!q||Date.now()-q.t>=900000
-   const value=units&&price?Math.floor(units*price):null
-   const caution=id===8394?'任務品，需求有限':!q?.ref?'日低價不足 7 天':steps<6||drops<2?'庫存變化樣本少':''
-   return {line,id,units,zone,mob,tip,q,price,drops,steps,stale,value,caution}
- })
- return routes.sort((a,b)=>Number(b.value!=null)-Number(a.value!=null)||
-   Number(!!a.caution)-Number(!!b.caution)||Number(a.stale)-Number(b.stale)||b.value-a.value)
+
+// CMaNGOS ClassicDB z2815. Guide line -> NPC, copper/100, skinning skill,
+// direct loot and skinning expected counts/100 (chance % × mean stack).
+// Exclude conditional, quest-only, pooled world drops and rates below 0.5%.
+const huntLoot={
+ 1759:[7132,0,0,[[4791,145.7115],[7070,6.4896],[7079,9.5066],[7080,7.1664]],[]],
+ 1568:[8520,0,0,[[4791,168.6783],[7070,9.5307],[7079,7.9023],[7080,3.2088]],[]],
+ 1663:[9879,0,0,[[3857,21.4722],[4787,45.251],[7068,7.7001],[7077,6.7843],[7078,3.019]],[]],
+ 1591:[5991,0,260,[[4092,34.1805],[8146,6.1688],[8394,40.0],[10593,3.0],[11387,33.6543],[11388,10.0873],[11389,10.2441]],[[4304,42.5979],[8169,3.1291],[8170,50.5653],[8171,3.7076]]],
+ 1615:[6200,10750,0,[[14256,3.7603],[14047,37.038],[13446,2.88],[13443,1.44],[12662,4.0834],[8952,4.7864],[8766,2.4358]],[]],
+ 1830:[6011,13750,0,[[14256,5.0098],[14047,37.1625],[13446,2.86],[13443,1.44],[12662,6.8885],[8948,4.8141],[8766,2.8571]],[]],
+ 1808:[6520,0,0,[[3857,21.2006],[4787,41.9143],[7068,6.7757],[7077,6.9464],[7078,3.2222]],[]],
+ 2103:[11745,0,0,[[7069,10.3774],[7081,11.4555],[7082,11.186]],[]],
+ 1247:[7855,9600,0,[[9276,6.0],[9260,6.7914],[6149,1.42],[4338,36.96135],[4306,14.42985],[3928,1.4051],[3927,4.8302],[1645,3.56325]],[]],
+ 1735:[1815,0,260,[[11410,23.1527],[11409,33.7698],[11408,33.329],[8146,6.5076]],[[4304,36.3154],[8169,3.1146],[8170,47.1504],[8171,4.0093],[15419,9.4102]]],
+ 1639:[6505,0,245,[[4587,30.47],[4588,18.1058],[8146,5.8574],[11018,31.72],[12184,48.7752],[20015,12.4863]],[[4304,76.7324],[8169,2.8269],[8170,20.4407]]],
+ 1937:[7431,0,285,[[1688,39.4227],[4580,60.261],[4581,12.6928],[8146,5.773],[12202,47.1728]],[[4304,9.6774],[8170,50.9154],[8171,4.1848],[15422,35.2223]]],
+ 1985:[7458,14100,280,[[13446,1.88],[13443,0.98],[8952,4.6138],[8766,2.358],[8146,4.8888]],[[4304,43.0],[8169,3.0],[8170,50.0],[8171,4.0]]],
+ 2055:[9698,0,285,[[4867,29.96],[4872,18.94],[12037,52.3881],[19441,4.3284],[19933,30.2985],[19934,43.2836]],[[4304,10.1504],[8169,1.8797],[8170,48.1203],[15408,59.7744]]],
+}
+// Rates quoted for these routes only. Do not extrapolate to unrelated camps.
+const huntPace={1759:70,1568:165,1663:70,1591:70,1615:75,1247:80,1639:100,1937:140}
+
+function lootLine(id,qty,skin,quotes,m){
+ const q=quotes[id],item=m.names[id]
+ const vendor=item?.[2]==='forever'?item[6]||0:0
+ const blocked=!item||item?.[4]==='POOR'||id===12662||!q||q.risk||(!q.ref&&!q.sales?.average)
+ const sale=blocked?0:Math.floor(materialPrice(q)*.95)
+ const price=Math.max(vendor,sale)
+ return {id,qty,skin,price,shop:vendor>=sale,value:Math.floor(price*qty),vendor,
+   stale:sale>vendor&&(offline||Date.now()-q.t>=900000)}
+}
+
+function huntRank(quotes,m,{skill=300,classic=false,only=false,byHour=false}={}){
+ const routes=[]
+ for(const [line,id,units,zone,mob,tip] of hunts){
+   const [npc,coin,need,drops,skins]=huntLoot[line]
+   const skin=need>0&&skill>=need
+   if(only&&!skin)continue
+   const lines=drops.map(([k,n])=>lootLine(k,!classic&&k===id&&units?units:n,false,quotes,m))
+   if(skin)for(const [k,n] of skins)lines.push(lootLine(k,n,true,quotes,m))
+   lines.sort((a,b)=>b.value-a.value)
+   const sum=fn=>lines.reduce((acc,l)=>acc+(fn(l)?l.value:0),0)
+   const vendor=sum(l=>l.shop),auction=sum(l=>!l.shop),peeled=sum(l=>l.skin)
+   const value=coin+vendor+auction
+   const pace=huntPace[line],hour=pace?Math.floor(value*pace/100):null
+   const stale=offline||lines.some(l=>l.stale)
+   const caution=id===8394||lines.some(l=>{
+     const [,down=0,steps=0]=m.activity?.[l.id]||[]
+     return !l.shop&&l.value>=value*.25&&(m.names[l.id]?.[1]===12||!quotes[l.id]?.ref||steps<6||down<2)
+   })
+   routes.push({line,id,npc,zone,mob,tip,need,skin,lines,coin,vendor,auction,peeled,value,stale,caution,pace,hour})
+ }
+ return routes.sort((a,b)=>(byHour?Number(!!b.pace)-Number(!!a.pace):0)||
+   Number(a.caution)-Number(b.caution)||Number(a.stale)-Number(b.stale)||
+   (byHour?b.hour-a.hour:0)||b.value-a.value)
 }
 function renderHunts(){
  const target=$('huntCards')
+ const expanded=new Set([...target.querySelectorAll('details[open]')].map(d=>d.dataset.id))
  target.replaceChildren()
- for(const [i,r] of huntRank(book,market).entries()){
-   const card=trackNode(target,'section',''),q=r.q
-   const prefix=!i&&r.value&&!r.stale&&!r.caution?'優先考慮 · ':''
-   trackNode(card,'small',prefix+r.zone)
+ const byHour=$('huntSort').value==='hour'
+ const options={skill:+$('skinSkill').value,only:$('skinOnly').checked,classic:$('lootModel').value==='classic',byHour}
+ const routes=huntRank(book,market,options)
+ if(!routes.length)target.textContent='目前地點需要剝皮 245 以上，請調整技能或取消篩選。'
+ for(const r of routes){
+   const card=trackNode(target,'section','')
+   trackNode(card,'small',r.zone)
    trackNode(card,'h2',r.mob)
-   trackNode(card,'strong',r.value?'每百隻約 '+cash(r.value):!r.units?'輕鬆備選 · 缺掉率':'報價不足或異常','profit')
-   trackNode(card,'div',titleOf(r.id)+(r.units?' × 約 '+r.units+' 件／百隻':''))
-   if(q){
-     trackNode(card,'div','最低掛單 '+cash(q.p)+' · 庫存 '+q.qty)
-     if(r.price){
-       trackNode(card,'div','稅後估值 '+cash(r.price)+'／件')
-       if(materialPrice(q)<q.p*.8)trackNode(card,'div','掛價偏高 · 已按較低參考價計算','age')
-     }
-     if(r.steps)trackNode(card,'div','24 小時內庫存下降 '+r.drops+' / '+r.steps+' 次')
-     trackNode(card,'div',q.source+' · '+tw(q.t)+(r.stale?' · 請核價':''),'age')
+   trackNode(card,'strong','每百隻約 '+cash(r.value),'profit')
+   trackNode(card,'div','拍賣稅後 '+cash(r.auction)+' · 賣店 '+cash(r.vendor))
+   trackNode(card,'div','拾取零錢 '+cash(r.coin))
+   if(r.need){
+     trackNode(card,'b','剝皮 '+r.need+(r.skin?' · 已含 '+cash(r.peeled):' · 技能不足，未計'))
+     if(r.skin)trackNode(card,'div',r.lines.filter(l=>l.skin).slice(0,2).map(l=>titleOf(l.id)+' × '+Number(l.qty.toFixed(1))).join('、'))
    }
-   if(r.caution)trackNode(card,'div',r.caution+' · 僅供參考','age')
+   trackNode(card,'p',r.pace?'攻略速度 '+r.pace+' 隻／時 → 約 '+cash(r.hour)+'／時':'缺少擊殺速度，僅比較每百隻')
+   if(r.caution)trackNode(card,'div','主要收入依賴任務品或樣本偏少，僅供參考','age')
+   if(r.stale)trackNode(card,'div','含快照或超過 15 分鐘的報價，請核價','age')
+   const panel=trackNode(card,'details','')
+   panel.dataset.id=r.line
+   panel.open=expanded.has(String(r.line))
+   trackNode(panel,'summary','掉落明細 · '+titleOf(r.lines[0].id)+' 等 '+r.lines.length+' 種')
+   for(const l of r.lines){
+     const label=(l.skin?'剝皮 · ':'')+titleOf(l.id)+' × '+Number(l.qty.toFixed(2))
+     trackNode(panel,'div',label)
+     const q=book[l.id]
+     trackNode(panel,'small',l.price?(l.shop?'賣店 ':'稅後 ')+cash(l.price)+' → '+cash(l.value):'無可靠價格，未計')
+     if(!l.shop)trackNode(panel,'div',q.source+' · '+tw(q.t)+(materialPrice(q)<q.p*.8?' · 已下調偏高掛價':''),'age')
+   }
    trackNode(card,'p',r.tip)
-   trackNode(card,'button','查價格走勢','usage').onclick=()=>openTracker(r.id,'A')
+   const focus=r.lines.find(l=>!l.shop)?.id||r.id
+   trackNode(card,'button','查價格走勢','usage').onclick=()=>openTracker(focus,'A')
    const link=trackNode(card,'a','攻略資料')
    link.href='https://github.com/DismasAU/Farmer_Joe/blob/212e1b7bf9717156d03b7c3eef62f9cb48ed5b6b/Data.lua#L'+r.line
    link.target='_blank';link.rel='noopener noreferrer'
  }
 }
+for(const id of ['skinSkill','skinOnly','lootModel','huntSort'])$(id).oninput=renderHunts

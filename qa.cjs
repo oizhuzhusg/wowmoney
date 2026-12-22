@@ -249,12 +249,12 @@ async function test(b,width,offline){
  })
  assert.deepEqual(tiers,[1425,true,false,null,.005])
  await p.click('#go-farm')
- assert.equal(await p.locator('#huntCards section').count(),9)
+ assert.equal(await p.locator('#huntCards section').count(),14)
  assert.match(await p.innerText('#huntCards'),/落帆海灣/)
  assert.equal(await p.locator('#huntCards input').count(),0)
  const water=p.locator('#huntCards section').filter({hasText:'鐵木洞穴'})
  const ranks=await p.evaluate(()=>{
-   const m={names:market.names,activity:{7080:[20,4,8],7077:[22,5,9],8394:[12,4,7]}}
+   const m={names:{7080:['水',7],7077:['火',7],8394:['腦',12]},activity:{7080:[20,4,8],7077:[22,5,9],8394:[12,4,7]}}
    const quote=p=>({p,t:Date.now(),qty:10,ref:p})
    const q={7080:quote(10000),7077:quote(2000),8394:quote(999999)}
    const top=()=>huntRank(q,m)[0]
@@ -267,6 +267,34 @@ async function test(b,width,offline){
    return [first.id,first.value,capped,second,top().id]
  })
  assert.deepEqual(ranks,[7080,142500,7080,7077,7080])
+ const skinTest=await p.evaluate(()=>{
+   const item=(price,quality='COMMON')=>['測試',7,'forever',1,quality,null,price]
+   const m={names:{8170:item(100),11410:item(300,'POOR'),12662:item(200),1:item(0)},
+     recipes:{17:['製皮',1,'護甲',1,[[8170,2],[2,1]]]}}
+   const q={1:{p:500,ref:500},2:{levels:[[60,2]]},11410:{p:99999,ref:99999},12662:{p:99999,ref:99999}}
+   const bear=skill=>huntRank(q,m,{skill}).find(r=>r.npc===1815)
+   const full=bear(260),basic=bear(259)
+   const before=full.value
+   q[1].p=q[1].ref=999999
+   return [full.value-basic.value,full.peeled,full.vendor,lootLine(12662,1,false,q,m).price,
+     before===bear(260).value,huntRank(q,m).every(r=>r.coin+r.vendor+r.auction===r.value)]
+ })
+ assert.deepEqual(skinTest,[4715,4715,11660,200,true,true])
+ await p.check('#skinOnly')
+ assert.equal(await p.locator('#huntCards section').count(),6)
+ await p.fill('#skinSkill','245')
+ assert.equal(await p.locator('#huntCards section').count(),1)
+ await p.click('#huntCards summary')
+ assert.match(await p.innerText('#huntCards'),/厚皮/)
+ await p.fill('#skinSkill','300')
+ await p.uncheck('#skinOnly')
+ await p.selectOption('#lootModel','classic')
+ await water.locator('summary').click()
+ assert.match(await water.innerText(),/水之精華 × 7.17/)
+ await p.selectOption('#lootModel','mixed')
+ assert.match(await water.innerText(),/水之精華 × 15/)
+ await p.selectOption('#huntSort','hour')
+ assert.match(await p.locator('#huntCards section').first().innerText(),/隻／時/)
  await water.getByText('查價格走勢').click()
  assert.equal(await p.inputValue('#trackItem'),'7080')
  await p.click('#go-farm')

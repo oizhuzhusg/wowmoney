@@ -22,7 +22,9 @@
 
 - `#rare` 比較經典版與 Forever Goldmaker 分解估值。缺少任一適用模型、缺報價或賣店價為零時不列入推薦。購買前請在遊戲確認裝備可分解。
 - `#farm` 可依技能、地區和材料篩選。輸入實際數量、時間與支出，按扣手續費後的估售價與賣店價擇高試算時薪。技能與地區取自經典版參考，一般收穫只保留在目前分頁。
-- 60 級獸王獵人單刷區使用 [Farmer Joe](https://github.com/DismasAU/Farmer_Joe/blob/212e1b7bf9717156d03b7c3eef62f9cb48ed5b6b/Data.lua) 彙整的攻略地點及掉率估計。用本服保守稅後單價重算主掉落每百隻估值，任務品及庫存變化或歷史樣本較少的地點排後。未驗證台服掉率，不換算時薪。
+- 60 級獸王獵人單刷區涵蓋 14 個地點。剝皮技能預設 300，可調整或只看能剝的地點。以 [Farmer Joe](https://github.com/DismasAU/Farmer_Joe/blob/212e1b7bf9717156d03b7c3eef62f9cb48ed5b6b/Data.lua) 彙整的主掉落率覆蓋經典版同物品數量，可切換純經典版。只有提供擊殺速度的路線才顯示換算時薪，未驗證台服掉率或剝皮耗時。
+- farming.js 的 huntLoot 對應 [ClassicDB z2815](https://github.com/cmangos/classic-db/tree/master/Full_DB) 代表怪物編號。每百隻零錢取 creature_template 的最低與最高銅幣均值乘 100。creature_loot_template 和 skinning_loot_template 的直接掉落取機率百分數乘平均堆疊，略過條件、世界掉落、低於 0.5% 或無法核對的品項。剝皮門檻以最高怪等乘 5 估算。
+- 每種掉落取台服保守稅後估值與永恆賣店價較高者。剝皮為總額內含項。皮革及鱗片以直接出售計價，製皮成品收益僅在專業製作分析顯示。
 
 若遊戲安裝目錄受保護，可在 Windows CMD 將下方來源換成實際帳號存檔目錄，使用內建 robocopy 監看變更。保持 CMD 與網站分頁開啟，在「選擇資料夾」選取 %USERPROFILE%\WoWDataCopy 並確認市場。按 Ctrl+C 停止複製。
 
