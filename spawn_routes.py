@@ -4,7 +4,7 @@ import math
 import sys
 from collections import defaultdict
 
-NPCS = (7132, 8520, 9879, 5991, 6200, 6011, 6520, 11745, 7855, 1815, 6505, 7431, 7458, 9698)
+NPCS = (7132, 8520, 9879, 5991, 6200, 6011, 6520, 11745, 7855, 1815, 6505, 7431, 7458, 9698, 7108)
 
 
 def records(path, table):

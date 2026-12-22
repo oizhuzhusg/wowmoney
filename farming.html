@@ -3,25 +3,31 @@
 <h2>60 級獸王獵人 · 掉落與剝皮收益</h2>
 <div class="controls">
 <label>剝皮技能 <input id="skinSkill" type="number" min="0" max="999" value="300"></label>
+<label><input id="includeGear" type="checkbox" checked> 計入灰裝、綠裝賣店</label>
+<label><input id="includeRare" type="checkbox" checked> 計入藍紫裝及其他稀有掉落</label>
 <label><input id="skinOnly" type="checkbox"> 只看能剝皮的地點</label>
 <select id="lootModel" aria-label="掉落模型"><option value="mixed">永恆攻略＋經典掉落</option><option value="classic">全用經典掉落</option></select>
 <select id="huntSort" aria-label="打金排序"><option value="hour">每小時收益優先</option><option value="kills">每百隻總值</option></select>
 </div>
-<p>台服 PvE 聯盟 · 時薪按本服價格試算，尚無可核實的台服獸王獵人實測。預設單人、每隻戰鬥與拾取 20 秒、剝皮另加 3 秒，未扣支出。剝皮按原料價計入。</p>
+<p>台服 PvE 聯盟 · 時薪按本服價格試算，尚無可核實的台服獸王獵人實測。預設單人、基準戰鬥拾取 20 秒，按血量和護甲調整、剝皮另加 3 秒，未扣支出。剝皮按原料價計入。</p>
 <details id="paceOptions"><summary>調整清怪速度、搶怪人數、刷新和每小時支出</summary>
 <div class="controls">
-<label>戰鬥與拾取（秒／隻） <input id="killTime" type="number" min="1" max="600" step=".5" value="20" required></label>
+<label><input id="scaleCombat" type="checkbox" checked> 按怪物血量與護甲調整</label>
+<label>基準戰鬥與拾取（秒／隻） <input id="killTime" type="number" min="1" max="600" step=".5" value="20" required></label>
 <label>剝皮（秒／隻） <input id="peelTime" type="number" min="0" max="60" step=".5" value="3" required></label>
 <label>含自己 <select id="hunters"><option value="1">獨刷</option><option value="2">兩人搶怪</option><option value="3">三人搶怪</option></select></label>
 <label>重生時間 <select id="respawn"><option value="1">經典版參考</option><option value=".5">縮短一半</option><option value="2">延長一倍</option></select></label>
 <label>彈藥、修理等（金／時） <input id="huntExpenses" type="number" min="0" max="9999" step=".0001" value="0" required></label>
 <label><input id="capPace" type="checkbox" checked> 有攻略速度時以此為上限</label>
 </div>
+<p>基準怪物約 53 級，生命 3,200、護甲 3,200。依怪物等級區間平均生命與護甲推估物理擊殺時間，拾取時間固定。技能、抗性、閃避和寵物傷害差異尚未建模。</p>
 <p>每小時隻數取清怪能力、當地供應量與可用攻略速度的最低值。每隻耗時含戰鬥拾取、跑位與適用的剝皮。供應量按刷新點數、重生加戰鬥拾取時間及人數均分。攻略速度只作上限，不重扣剝皮。</p>
 <p>經典版同種怪最密集的 150 碼半徑內，用平面巡迴路程及每秒 7 碼估算跑位。碎痕谷共用點假設一半刷出目標。只算代表怪，未含往返、地形、混刷與永恆版動態刷新。</p>
 </details>
 <details><summary>掉率、賣店與剝皮怎麼算？</summary>
-<p>預設沿用 Farmer Joe 永恆版攻略可用的主掉落率。其餘掉落、平均堆疊、零錢及剝皮取 <a href="https://github.com/cmangos/classic-db/tree/master/Full_DB">ClassicDB z2815</a> 每地一種代表怪。剝皮技能參考怪物最高等級 × 5。排除條件限定、隨機世界掉落、低於 0.5% 的稀有物及未核對品項。台服實際掉率未驗證。</p>
+<p>預設沿用 Farmer Joe 永恆版攻略可用的主掉落率。其餘掉落、平均堆疊、零錢及剝皮取 <a href="https://github.com/cmangos/classic-db/tree/master/Full_DB">ClassicDB z2815</a> 每地一種代表怪。剝皮技能參考怪物最高等級 × 5。排除任務限定、條件限定和無法估值的品項。台服實際掉率未驗證。</p>
+<p>裝備採用經典版對應怪物的灰裝與綠裝掉落表，依同組武器、防具的平均店價算期望值。沒有灰裝表就不計灰裝。一般灰色雜物獨立計算，關閉裝備估值仍會保留。綠裝不計拍賣或分解溢價。</p>
+<p>藍紫裝、背包、卡片與低機率直接掉落按各物品機率乘售價。交易品須有歷史參考價且庫存超過一件才比較稅後售價與賣店價，缺永恆版店價時用經典版。這是長期平均，一小時內很可能沒有藍紫裝。</p>
 <p>最低掛價、日低中位價與推估售價取低扣 5%，再與永恆版店價擇高。灰物、綁定符文、異常或無歷史及推估價時只算賣店。石化蜥蜴與依賴任務品或低樣本報價達收入四分之一的地點排後，其次比較報價時效與收益。</p>
 </details>
 <div id="huntCards"></div>

@@ -99,7 +99,7 @@ def validate(obj):
 
 def page(offline=False):
     html=(ROOT/'page.html').read_text()
-    for key,filename in {'FARM_HTML':'farming.html','FARM_JS':'farming.js','WATCH_JS':'watch.js',
+    for key,filename in {'FARM_HTML':'farming.html','HUNT_DATA':'hunt_data.js','FARM_JS':'farming.js','WATCH_JS':'watch.js',
                          'TRACK_HTML':'tracker.html','TRACK_JS':'tracker.js',
                          'ENCHANTING':'enchanting.js','ANALYSIS':'analysis.js','DEALS':'deals.js',
                          'VENDOR':'vendor.js','CROSS':'cross.js','IMPORT':'import.js'}.items():

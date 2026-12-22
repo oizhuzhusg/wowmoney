@@ -249,7 +249,7 @@ async function test(b,width,offline){
  })
  assert.deepEqual(tiers,[1425,true,false,null,.005])
  await p.click('#go-farm')
- assert.equal(await p.locator('#huntCards section').count(),14)
+ assert.equal(await p.locator('#huntCards section').count(),15)
  assert.match(await p.innerText('#huntCards'),/落帆海灣/)
  assert.equal(await p.locator('#huntCards input').count(),0)
  const water=p.locator('#huntCards section').filter({hasText:'鐵木洞穴'})
@@ -257,7 +257,7 @@ async function test(b,width,offline){
    const m={names:{7080:['水',7],7077:['火',7],8394:['腦',12]},activity:{7080:[20,4,8],7077:[22,5,9],8394:[12,4,7]}}
    const quote=p=>({p,t:Date.now(),qty:10,ref:p})
    const q={7080:quote(10000),7077:quote(2000),8394:quote(999999)}
-   const top=()=>huntRank(q,m)[0]
+   const top=()=>huntRank(q,m,{gear:false,rare:false})[0]
    const first=top()
    q[7077].p=999999
    const capped=top().id
@@ -272,7 +272,7 @@ async function test(b,width,offline){
    const m={names:{8170:item(100),11410:item(300,'POOR'),12662:item(200),1:item(0)},
      recipes:{17:['製皮',1,'護甲',1,[[8170,2],[2,1]]]}}
    const q={1:{p:500,ref:500},2:{levels:[[60,2]]},11410:{p:99999,ref:99999},12662:{p:99999,ref:99999}}
-   const bear=skill=>huntRank(q,m,{skill}).find(r=>r.npc===1815)
+   const bear=skill=>huntRank(q,m,{skill,gear:false,rare:false}).find(r=>r.npc===1815)
    const full=bear(260),basic=bear(259)
    const before=full.value
    q[1].p=q[1].ref=999999
@@ -280,6 +280,48 @@ async function test(b,width,offline){
      before===bear(260).value,huntRank(q,m).every(r=>r.coin+r.vendor+r.auction===r.value)]
  })
  assert.deepEqual(skinTest,[4715,4715,11660,200,true,true])
+ const equipment=await p.evaluate(()=>{
+   const enabled=huntRank(book,market),disabled=huntRank(book,market,{gear:false})
+   return [enabled.filter(r=>r.equipment.rolls[0].count).length,
+     enabled.every(r=>r.equipment.rolls[1].count===2),gearIncome(7108).total,gearIncome(7431).total,
+     enabled.every(r=>{const prev=disabled.find(x=>x.npc===r.npc)
+       return r.vendor-prev.vendor===r.equipment.total&&r.value-prev.value===r.equipment.total&&
+         r.peeled===prev.peeled&&r.auction===prev.auction&&r.hour>prev.hour
+     })]
+ })
+ assert.deepEqual(equipment,[6,true,61538,28502,true])
+ const rareTest=await p.evaluate(()=>{
+   const rows=huntRank(book,market),base=huntRank(book,market,{rare:false})
+   const gold=rows.every(r=>{
+     const old=base.find(x=>x.npc===r.npc)
+     return r.value-old.value===r.bonus.total&&r.vendor-old.vendor===r.bonus.vendor&&
+       r.auction-old.auction===r.bonus.auction&&r.bonus.total>0
+   })
+   const equal=rows.every(r=>r.bonus.rows.find(x=>x.label==='紫裝').qty.toFixed(4)==='0.0100')
+   const pool=bonusTables[7108][1].find(x=>x[0]==='epic')[1]
+   const [id,weight]=worldPools[pool][0]
+   const quotes={[id]:{p:1000000,ref:500000,qty:2,t:Date.now()}}
+   const item=uncommonLoot(7108,quotes,{names:{}}).rows.find(x=>x.label==='紫裝').items.find(x=>x.id===id)
+   return [gold,equal,Math.abs(item.value-475000*.01*weight)<.00001,
+     huntSpeed(7431,1937,true).fight>huntSpeed(7855,1247,false).fight,
+     huntSpeed(7431,1937,true,{scale:false}).fight]
+ })
+ assert.deepEqual(rareTest,[true,true,true,true,20])
+ const satyr=p.locator('#huntCards section').filter({hasText:'碧火小徑'})
+ await satyr.locator('summary').click()
+ assert.match(await satyr.innerText(),/灰裝 × 6/)
+ assert.match(await satyr.innerText(),/綠裝 × 2/)
+ const withGear=await satyr.locator('.profit').innerText()
+ await p.uncheck('#includeGear')
+ assert.notEqual(await satyr.locator('.profit').innerText(),withGear)
+ assert.match(await satyr.innerText(),/未計裝備/)
+ await p.check('#includeGear')
+ assert.equal(await satyr.locator('.profit').innerText(),withGear)
+ assert.match(await satyr.innerText(),/紫裝 × 0.01/)
+ await p.uncheck('#includeRare')
+ assert.notEqual(await satyr.locator('.profit').innerText(),withGear)
+ await p.check('#includeRare')
+ assert.equal(await satyr.locator('.profit').innerText(),withGear)
  await p.check('#skinOnly')
  assert.equal(await p.locator('#huntCards section').count(),6)
  await p.fill('#skinSkill','245')
@@ -295,8 +337,8 @@ async function test(b,width,offline){
  assert.match(await water.innerText(),/水之精華 × 15/)
  assert.equal(await p.inputValue('#huntSort'),'hour')
  const speeds=await p.evaluate(()=>{
-   const solo=huntSpeed(9698,2055,true)
-   const duo=huntSpeed(9698,2055,true,{players:2})
+   const solo=huntSpeed(9698,2055,true,{scale:false})
+   const duo=huntSpeed(9698,2055,true,{players:2,scale:false})
    const fast=huntSpeed(9698,2055,true,{refresh:.5})
    const cat=huntSpeed(7431,1937,true)
    const plain=huntSpeed(7431,1937,false)
@@ -307,8 +349,12 @@ async function test(b,width,offline){
  assert.deepEqual(speeds,['刷新與競爭',7*3600/520,7*3600/520,true,true,100,100,.5])
  await p.click('#paceOptions summary')
  const scorpion=p.locator('#huntCards section').filter({hasText:'火尾蠍'})
+ await p.uncheck('#scaleCombat')
+ assert.match(await scorpion.innerText(),/戰鬥拾取 20.0 秒/)
+ await p.check('#scaleCombat')
+ assert.match(await scorpion.innerText(),/戰鬥拾取 23.2 秒/)
  await p.selectOption('#hunters','2')
- assert.match(await scorpion.innerText(),/24.2 隻/)
+ assert.match(await scorpion.innerText(),/24\.1 隻/)
  await p.selectOption('#hunters','1')
  await p.fill('#huntExpenses','1')
  assert(await p.evaluate(()=>huntRank(book,market,{expenses:10000}).every(r=>r.hour===Math.floor(r.speed.rate*r.value/100)-10000)))
