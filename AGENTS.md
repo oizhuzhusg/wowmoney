@@ -1,3 +1,5 @@
 Use the existing checkout. Keep the home page focused on actionable deal opportunities for Forever Taiwan Normal PvE Alliance. Prefer verified zh_TW item names over IDs. Label stale quotes, estimated returns and fallback data.
 
 After every functional change, extend QA for the new behavior, restart the app if needed, run python3 server.py --export and node qa.cjs against port 3000. Fix failures and rerun. After each completed change, inspect the diff and staged paths, commit only intended source changes, push to origin main without force, then verify git ls-remote origin refs/heads/main matches git rev-parse HEAD. Report the verified commit or any blocker. Never commit credentials, personal plugin files, user backups, market caches or exports.
+
+On Cloud task start or resume, check the private preview on port 3000 and collector. If either is down, check for unmanaged listeners or legacy collectors first, then use bash deploy/preview.sh in the existing checkout. Verify / and /market.json and report stale data. Never start a duplicate collector.
