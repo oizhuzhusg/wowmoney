@@ -84,9 +84,21 @@ dialog select{max-width:100%}
 #dropScan.over{background:#134139}
 #dropScan input{max-width:100%}
 #farmTotal,#watchStatus{color:#91dfcc;overflow-wrap:anywhere}
+
+#supplyGroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,45%),1fr));gap:8px;margin:14px 0}
+#supplyGroups button{text-align:left;padding:12px}
+#supplyGroups strong,#supplyGroups small{display:block;margin-top:5px}
+#supplyRows details{border-bottom:1px solid #304156;padding:12px 0}
+#supplyRows summary{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:12px;cursor:pointer}
+#supplyRows strong:before{content:"▸ ";color:#f2c780}
+#supplyRows details[open] strong:before{content:"▾ "}
+#supplyRows b{text-align:right;min-width:115px}
+#supplyRows span,#supplyRows div{font-size:14px;color:#9cc3d5}
+#supplyRows span.age,#supplyGap{color:#ffce87}
+@media(max-width:650px){#supplyRows summary{grid-template-columns:1fr auto;gap:4px}#supplyRows span{grid-row:2;grid-column:1/-1}}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟角色</span></header>
-<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-farm">採集與刷怪</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
+<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-supplies">六專業採購</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-farm">採集與刷怪</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
 <main id="home">
 <header><h1>今日撿漏</h1><span id="score" role="status"></span></header>
 <div id="feedStatus" class="caption"></div>
@@ -130,6 +142,18 @@ dialog select{max-width:100%}
 <button id="trials" hidden>實測紀錄</button>
 <label id="positiveLabel"><input type="checkbox" id="positive"> 只看候選</label></div>
 <p id="method"></p><div id="results"></div><button id="nextResults">再看 12 筆</button>
+</main>
+<main id="supplies" hidden>
+<header><h2>六專業採購 · 技能 150</h2><button id="supplyAll">清空</button></header>
+<p id="supplyStamp"></p>
+<p>依影片清單試算。點選專業可組合採購，卡片為單練小計，合買時共用材料按總量逐檔重算。</p>
+<div id="supplyGroups"></div>
+<section><strong class="profit" id="supplySum"></strong><div id="supplyGap" role="status"></div>
+<label><input type="checkbox" id="supplyMake" checked> 半成品缺貨時改買原料自製（火藥、布卷、熟化輕毛皮）</label>
+<small>採聯盟官方掛單或較新的副本手冊逐檔掃描。常備商店材料按原價整組補足，未扣折扣。假設可自行加工，未含訓練費。缺口以末檔或近期低價估算，無法保證成交。</small></section>
+<header><h2>合併採購明細</h2><label><input type="checkbox" id="supplyOnly"> 只看缺貨</label></header>
+<small>展開物品查看用途、單價與各檔數量。右側金額只計可購部分。</small>
+<div id="supplyRows"></div>
 </main>
 <main id="cross" hidden>
 <header><h1>跨市場套利</h1><span id="routeCount"></span></header>
@@ -202,12 +226,13 @@ let saved={},pending={},key='',limit=30,seq=0
 /*CROSS*/
 /*VENDOR*/
 /*TRACK_JS*/
+/*SUPPLIES*/
 /*HUNT_DATA*/
 /*FARM_JS*/
 /*WATCH_JS*/
 $('house').onchange=()=>{limit=30;draw(false)}
 function draw(refresh=true){
- if(refresh){updateAnalysis();showDeals();showVendor();refreshTracker();if(!$("farm").hidden)renderFarm();if(!$("cross").hidden)renderCross()}
+ if(refresh){updateAnalysis();showDeals();showVendor();refreshTracker();if(!$("supplies").hidden)renderSupplies();if(!$("farm").hidden)renderFarm();if(!$("cross").hidden)renderCross()}
  const neutral=$('house').value==='N',m=neutral?market.neutral:market
  const neutralBook=neutral?quoteBook(m,neutralFiles()):null
  const uploaded=neutral?saved.NDF||saved.NAU:saved.DF||saved.AU
@@ -355,6 +380,7 @@ $('more').onclick=()=>{limit+=30;draw(false)}
 updateAnalysis();showDeals();showVendor();refreshTracker()
 function openRecipe(){
  if(location.hash==='#rare')return goAnalysis('rare')
+ if(location.hash==='#supplies')return switchTab('supplies')
  if(location.hash==='#farm')return switchTab('farm')
  if(location.hash==='#upload'){switchTab('upload');return}
  if(location.hash==='#track')return switchTab('track')
