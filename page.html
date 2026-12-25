@@ -96,6 +96,7 @@ dialog select{max-width:100%}
 #supplyRows span,#supplyRows div{font-size:14px;color:#9cc3d5}
 #supplyRows span.age,#supplyGap{color:#ffce87}
 @media(max-width:650px){#supplyRows summary{grid-template-columns:1fr auto;gap:4px}#supplyRows span{grid-row:2;grid-column:1/-1}}
+#pfPanel{overflow-wrap:anywhere}#pfPanel summary{cursor:pointer;padding:6px 0}#pfStatus,#pfStamp{color:#91dfcc}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟角色</span></header>
 <nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-supplies">六專業採購</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-farm">採集與刷怪</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
@@ -146,6 +147,17 @@ dialog select{max-width:100%}
 <main id="supplies" hidden>
 <header><h2>六專業採購 · 技能 150</h2><button id="supplyAll">清空</button></header>
 <p id="supplyStamp"></p>
+<section id="pfPanel">
+<h2>角色庫存 · ProfessionsForever</h2>
+<p>各角色開過銀行和信箱後輸入 /reload，從 WTF › Account › 帳號 › SavedVariables 選取 ProfessionsForever.lua。只保存在此瀏覽器，重新匯入會取代上次快照。</p>
+<input type="file" id="pfFile" accept=".lua,.bak" aria-label="匯入 ProfessionsForever 庫存">
+<p id="pfStatus" role="status"></p>
+<div id="pfTools" hidden>
+<strong id="pfStamp"></strong><div id="pfPeople"></div>
+<small>請確認是台服存檔。離線角色資料可能過期，使用 Syndicator 時記錄可能缺漏。銀行、郵件及分身物品需先領取或轉移，綁定限制請在遊戲確認。</small>
+<div class="controls"><input type="search" id="pfSearch" placeholder="查庫存名稱或 ID" aria-label="查角色庫存"><button id="pfClear">清除庫存</button></div>
+<details id="pfBrowse"><summary id="pfMatches"></summary><div id="pfResults"></div></details>
+</div></section>
 <p>依影片清單試算。點選專業可組合採購，卡片為單練小計，合買時共用材料按總量逐檔重算。</p>
 <div id="supplyGroups"></div>
 <section><strong class="profit" id="supplySum"></strong><div id="supplyGap" role="status"></div>
@@ -172,6 +184,7 @@ dialog select{max-width:100%}
 /*TRACK_HTML*/
 <section id="upload" hidden><small>01　遊戲掃描</small><h1>匯入拍賣行行情</h1>
 <p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
+<p><button id="pfGo">匯入角色庫存</button> ProfessionsForever.lua 可單獨拖到下方，直接在本機套用。</p>
 <div id="dropScan">
 <strong>從檔案總管拖曳 .lua 存檔到這裡</strong>
 <p>或用下方按鈕選檔。只讀取這一次，無需授權資料夾。每次重新掃描後請再次匯入。</p>
@@ -227,6 +240,7 @@ let saved={},pending={},key='',limit=30,seq=0
 /*VENDOR*/
 /*TRACK_JS*/
 /*SUPPLIES*/
+/*INVENTORY*/
 /*HUNT_DATA*/
 /*FARM_JS*/
 /*WATCH_JS*/
@@ -330,6 +344,12 @@ async function readScans(files){
  const run=++seq,obj={}
  pending={};$('verify').hidden=true;$('confirm').checked=false;ready()
  try{
+   if(files.length===1&&/^ProfessionsForever\.lua(?:\.bak)?$/i.test(files[0].name)){
+     $('files').value=''
+     $('status').textContent='庫存由六專業採購頁管理。'
+     switchTab('supplies')
+     return importInventory(files[0])
+   }
    ensure(files.length&&files.length<=2&&files.every(f=>f.size<=48*1024*1024),'每次選一至兩個檔案，每個上限 48 MB')
    ensure(files.every(f=>/\.lua$/i.test(f.name)),'請拖入 .lua 存檔，勿選資料夾或 .bak 備份。')
    $('status').textContent='正在解析…'

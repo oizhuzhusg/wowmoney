@@ -107,3 +107,9 @@ learning.json 由 learn.py 將 [ForeverAuctionatorLedger](https://github.com/tti
 Linux 環境恢復後，先確認 3000 埠沒有其他服務，且沒有手動啟動的 server.py、collect.py 或舊版採集程序。用 `bash deploy/preview.sh` 一併啟動網站和採集，取代上述兩個手動命令。重複執行此腳本會沿用受管理的服務。缺少暴雪憑證時只啟動網站。
 
 網站退出後約 3 秒重啟，採集退出後約 60 秒重啟。查看 cache/server.log、cache/watch.log 和 cache/{site,collector}.pid。停止前核對 PID 及程序群組，對相應群組發送 TERM，避免只停子程序而觸發重啟。雲端休眠或重建會中斷監管，恢復後需重新執行腳本。持續運行的獨立主機請參考 deploy/README.md。
+
+### ProfessionsForever 角色庫存
+
+在「六專業採購」選擇帳號層級 SavedVariables/ProfessionsForever.lua 或 .lua.bak。也能單獨從「匯入掃描」選取同名檔案。支援 v0.13.0 的 ProfessionsForeverDB.characters，只讀 PvE 聯盟角色的 bags、bank、mail 物品計數。專業存檔不走行情備份或自動監控，重新匯入會取代同一瀏覽器的上次快照。可在「清除庫存」刪除。請先確認帳號地區，依序登入分身開啟銀行和信箱，輸入 /reload 後再匯入。Syndicator 代管庫存時資料可能不完整。
+
+合併採購先扣成品庫存，再將需自製的用料與其他需求合併，材料庫存只扣一次。製作分析的明細顯示持有量與存放位置，獲利估算保留材料市價成本。

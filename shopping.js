@@ -13,7 +13,7 @@ const supplyShops={3371:[20,5],2880:[100,1],2320:[10,1],2321:[100,1],4289:[50,1]
 const supplyCraft={4364:2425,4377:2441,2996:2359,4305:2376,4231:2195,4357:2413}
 const supplySelection=new Set(Object.keys(supplyLists))
 
-function supplyPlan(groups,quotes,craft,history={}){
+function supplyPlan(groups,quotes,craft,history={},inventory=new Map()){
  const needs=new Map()
  function request(id,n,from){
    const row=needs.get(id)||{id,qty:0,from:[]}
@@ -27,7 +27,7 @@ function supplyPlan(groups,quotes,craft,history={}){
  if(craft)for(const [key,recipe] of Object.entries(supplyCraft)){
    const row=needs.get(+key),r=market.recipes[recipe]
    if(!row||r?.[1]!==row.id||r[3]!==1)continue
-   const stock=(quotes[key]?.levels||[]).reduce((s,[,n])=>s+n,0)
+   const stock=(inventory.get(row.id)?.qty||0)+(quotes[key]?.levels||[]).reduce((s,[,n])=>s+n,0)
    if(stock>=row.qty)continue
    row.make=row.qty-stock
    row.inputs=r[4].map(([id,n])=>[id,n*row.make])
@@ -37,7 +37,8 @@ function supplyPlan(groups,quotes,craft,history={}){
  const rows=[...needs.values()]
  for(const row of rows){
    const q=quotes[row.id],shop=supplyShops[row.id]
-   row.left=row.qty-(row.make||0)
+   row.owned=Math.min(row.qty,inventory.get(row.id)?.qty||0)
+   row.left=row.qty-row.owned-(row.make||0)
    row.lines=[]
    row.cost=0
    function take(source,p,n){
@@ -66,7 +67,7 @@ function supplyPlan(groups,quotes,craft,history={}){
 
 function renderSupplies(){
  const make=$('supplyMake').checked,buttons=$('supplyGroups'),list=$('supplyRows')
- const plan=groups=>supplyPlan(groups,book,make,market.daily)
+ const plan=groups=>supplyPlan(groups,book,make,market.daily,pfTotals)
  const total=plan(supplySelection)
  $('supplyStamp').textContent='台服 PvE 聯盟 · '+feedStatus(market,offline,Date.now())
  buttons.replaceChildren()
@@ -101,11 +102,13 @@ function renderSupplies(){
    const d=trackNode(list,'details',''),s=trackNode(d,'summary','')
    trackNode(s,'strong',titleOf(row.id)+' × '+row.qty)
    const sources=row.lines.map(l=>l.source==='商人'?'商人':'拍賣').filter((v,i,a)=>a.indexOf(v)===i)
+   if(row.owned)sources.unshift('庫存抵扣 '+row.owned+' · 還需 '+(row.qty-row.owned))
    if(row.make)sources.push('自製 '+row.make)
    if(row.left)sources.push('缺 '+row.left)
    trackNode(s,'span',sources.join(' · '),row.left?'age':'')
-   trackNode(s,'b',row.lines.length?coins(row.cost):'—')
+   trackNode(s,'b',row.lines.length||row.owned===row.qty?coins(row.cost):'—')
    trackNode(d,'p',row.from.map(([k,n])=>(typeof k==='number'?titleOf(k):k)+' × '+n).join(' · '))
+   if(row.owned)for(const line of pfTotals.get(row.id).locations)trackNode(d,'div',line)
    for(const l of row.lines)trackNode(d,'div',l.source+'　'+coins(l.p)+' × '+l.n+' ＝ '+coins(l.p*l.n))
    if(row.make)trackNode(d,'p','自製 '+row.make+' 份，原料已併入清單 · '+row.inputs.map(([id,n])=>titleOf(id)+' × '+n).join('、'))
    if(row.left)trackNode(d,'p',row.ref?'缺口按'+row.basis+'估算 · '+coins(row.ref)+' × '+row.left+' ＝ '+coins(row.ref*row.left):'無掛單或歷史報價，未計入預算','age')

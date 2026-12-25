@@ -48,7 +48,7 @@ function lua(bytes){
    ensure(next()==='=')
    const value=val(next())
    if(k==='AUCTIONATOR_CHARACTER_CONFIG')db.characterConfig=true
-   if(['DungeonsForeverProfDB','AUCTIONATOR_PRICE_DATABASE'].includes(k))db[k]=value
+   if(['ProfessionsForeverDB','ProfessionsForeverCharDB','DungeonsForeverProfDB','AUCTIONATOR_PRICE_DATABASE'].includes(k))db[k]=value
  }
  return db
 }

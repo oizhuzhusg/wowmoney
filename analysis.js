@@ -359,7 +359,13 @@ function renderAnalysis(){
        if(part.chance)pair(detail,name+' × '+part.min+(part.max===part.min?'':'–'+part.max),(100*part.chance).toFixed(1)+'%')
        else pair(detail,name,'僅 Goldmaker')
        add(detail,'small','估售單價 '+cash(part.price))
-     }else pair(detail,name+' × '+part.n,part.cost==null?'缺價或不足':cash(part.cost))
+     }else{
+       pair(detail,name+' × '+part.n,part.cost==null?'缺價或不足':cash(part.cost))
+       if(making&&pfSnapshot){
+         const stock=pfTotals.get(+part.id),qty=stock?.qty||0
+         add(detail,'small','庫存 '+qty+' · 還需 '+Math.max(0,part.n-qty)+'　'+(stock?.locations.join('、')||''))
+       }
+     }
    }
    if(kind==='salvage'){
      add(detail,'p','每件分解機率 · 經典版參考，單次可能虧損')
