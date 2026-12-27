@@ -43,7 +43,8 @@ function renderBrief(){
  if(!b)return
  const say=(s,cls='')=>el(box,'p',s,cls)
  el(box,'h2',fl.name+' · 角色提醒')
- say('角色快照 '+tw(fl.stamp*1000)+' · '+feedStatus(market,offline,Date.now()),'caption')
+ if(!fl.stamp)say((fl.matched?'已讀取分身角色檔。':'帳號有此人物，未配對角色檔。')+'只顯示有紀錄的欄位。要補齊任務和庫存，請登入此人物，開啟銀行、信箱與專業後 /reload，再收集並匯入。','age')
+ say((fl.stamp?(fl.latest===false?'先前快照 ':'角色快照 ')+tw(fl.stamp*1000)+' · ':'')+feedStatus(market,offline,Date.now()),'caption')
  const now=Date.now(),due=(b.mail||[]).map(m=>({...m,until:fl.times[2]*1000+m.days*86400000}))
    .filter(m=>fl.times[2]&&m.until<=now+3*86400000).sort((a,b)=>a.until-b.until)
  if(due.length)el(box,'b','信箱優先 · 3 天內到期或已過期 '+due.length+' 封（估計）')

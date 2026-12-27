@@ -166,11 +166,12 @@ dialog select{max-width:100%}
 <div id="advRows"></div>
 </main>
 <main id="character" hidden>
-<header><h1>我的角色</h1><button id="flClear" hidden>清除快照</button></header>
-<p>一次選取帳號和角色 SavedVariables 裡的 ForeverLink.lua，可多選同名或改名檔。只在這個瀏覽器解析和保存摘要。每次匯入取代舊快照。</p>
+<header><h1>我的角色</h1><button id="flClear" hidden>清除全部角色快照</button></header>
+<p>一次選取帳號和角色 SavedVariables 裡的 ForeverLink.lua，可多選同名或改名檔。只在這個瀏覽器解析和保存摘要。帳號檔提供最近登入角色的資料，同一角色檔可保留先前匯入的個人快照。</p>
 <input id="flFile" type="file" multiple accept=".lua,.bak" aria-label="選取 ForeverLink 存檔">
 <p id="flStatus" role="status"></p>
 <div id="flTools" hidden>
+<div id="flPicker" class="controls" role="group" aria-label="切換角色"></div>
 <label><input type="checkbox" id="flStock"> 用此角色庫存計算採購與缺料，暫停使用 ProfessionsForever 庫存</label>
 <button id="flAdv">任務與副本</button>
 <button id="flCraft">分析已學配方</button>
