@@ -36,6 +36,12 @@ async function test(b,width,offline){
  const account=flFile('ForeverLink (2).lua','ForeverLinkDB={characters={["角色"]=true,alt=true},last={player='+flEntry({class:'HUNTER',level:60,faction:'Alliance'})+
    ',bags='+flEntry({items:[[2318,101]]})+',bank='+flEntry({items:[[2318,500]]},'alt')+
    ',mail='+flEntry({mails:[{items:[[2318,9]]},{cod:100,items:[[2318,99]]}]})+
+   ',quests='+flEntry({quests:[
+     {id:5526,zone:'月光林地',title:'魔藤碎片',objectives:[{objectiveText:'0/1 封印的淨化之匣'}]},
+     {id:5518,zone:'厄運之槌',title:'巨魔裝',objectives:[{type:'item',objectiveText:'1/4 符文布卷',have:1,need:4}]},
+     {id:1,title:'回報',zone:'西部荒野',complete:true},{id:2,title:'重來',zone:'西部荒野',failed:true}]})+
+   ',legacyChallenges='+flEntry({items:[{id:62033,criteria:[{id:545,done:false},{id:546,done:true}]}]})+
+   ',rep='+flEntry({factions:[{id:529,label:'不應顯示'}]},'alt')+
    ',legacy='+flEntry({trees:[{nodes:[{id:110289,rank:1,desc:"額外30%"}]}]})+
    '},auctionResults={{owner="角色",result={status="sold",gross=1000,cut=50,depositReturned=20,net=970}},{owner="alt",result={status="sold"}}}}')
  const char=flFile('ForeverLink.lua','ForeverLinkCharDB={lootLedger={owner="角色"},recipes={{profession="烹飪",recipes={{item=13931,id=18243,name="夜鱗魚湯"}}}}}')
@@ -43,6 +49,21 @@ async function test(b,width,offline){
  await p.setInputFiles('#flFile',[char,account])
  await p.waitForSelector('#flCraft')
  assert.deepEqual(await p.evaluate(()=>[flStock.get(2318).qty,fl.records.length,fl.records[0].amount,fl.recipes[0].name,fl.chef,analysis.craft.find(x=>x.id===13931).n]),[110,1,950,'夜鱗魚湯',30,1.3])
+ await p.click('#flAdv')
+ assert.equal(await p.locator('#advRows h2').first().innerText(),'厄運之槌・東')
+ assert.equal(await p.locator('#advRows details').count(),4)
+ assert.match(await p.innerText('#advRows'),/缺 3 件/)
+ assert.match(await p.innerText('#advRows'),/失敗 · 重來/)
+ assert.equal(await p.evaluate(()=>fl.adventure.dawn),undefined)
+ for(const [goal,n] of [['legacy',1],['instance',6],['quest',3],['solo',1],['short',1],['gear',4],['gold',2]]){
+   await p.selectOption('#advGoal',goal)
+   assert.equal(await p.locator('#advRows h2').count(),n,goal)
+ }
+ await p.selectOption('#advGoal','mix')
+ await p.fill('#advSearch','魔藤')
+ await p.click('#advRows summary')
+ assert.match(await p.innerText('#advRows'),/封印的淨化之匣/)
+ await p.click('#advImport')
  await p.check('#flStock')
  await p.click('#flCraft')
  assert.match(await p.innerText('#stats'),/^1 筆/)
@@ -53,6 +74,9 @@ async function test(b,width,offline){
  await p.waitForFunction(()=>$('flStatus').textContent.includes('匯入失敗'))
  assert.equal(await p.evaluate(()=>currentStock().get(2318).qty),110)
  await p.click('#flClear')
+ await p.click('#go-adventure')
+ assert.match(await p.innerText('#advInfo'),/選擇帳號版/)
+ assert.equal(await p.locator('#advRows details').count(),0)
  assert.equal(await p.evaluate(()=>localStorage.getItem(flKey)),null)
  await p.click('#go-supplies')
  const pfData='ProfessionsForeverDB={characters={["小獵-PvE"]={name="小獵",realm="PvE",faction="Alliance",bags={[2318]=40,[2996]=500},bank={[2318]=60},mail={[2318]=12}},["小號-PvE"]={name="小號",realm="PvE",faction="Alliance",bank={[2318]=200,[2589]=100}},["部落-PvE"]={realm="PvE",faction="Horde",bags={[2318]=600}},["其他-PvP"]={realm="PvP",faction="Alliance",bags={[2318]=800}}}}'

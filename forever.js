@@ -46,7 +46,7 @@ function readForever(dbs){
      r.status==='expired'?r.depositLost:r.status==='bought'?r.pricePaid:null
  }))
  const gear=(read('equip').items||[]).map(([slot,id,v])=>({slot,id,name:v?.displayName||v?.name,level:v?.itemLevel,stats:v?.stats}))
- return {name:flText(owner),level:player.level,job:player.class,stamp:last.player.t,money:bags.money??player.money,
+ return {adventure:readAdventure(read,last),name:flText(owner),level:player.level,job:player.class,stamp:last.player.t,money:bags.money??player.money,
    pet:read('pet').lastSeen?.name,skills:read('skills').skills||[],gear,perks,recipes,items,records,
    listings:read('auctions').houses?.faction?.items||[],currencies:read('meta').currencies||[],
    chef:rate>0&&rate<=100?rate:0,matched:chars.has(owner),files:chars.size,
@@ -61,6 +61,9 @@ function displayForever(){
  flStock=new Map();flOutputs=new Map()
  const box=$('flProfile'),el=trackNode
  box.replaceChildren()
+ $('advRows').replaceChildren()
+ $('advInfo').textContent=''
+ $('advSearch').value=''
  $('flTools').hidden=$('flClear').hidden=!fl
  $('flOnly').checked=false
  $('flSource').textContent=fl?.useStock?'採購正使用 ForeverLink 單一角色庫存，未合併下方分身庫存。':''

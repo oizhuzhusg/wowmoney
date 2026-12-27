@@ -98,9 +98,17 @@ dialog select{max-width:100%}
 @media(max-width:650px){#supplyRows summary{grid-template-columns:1fr auto;gap:4px}#supplyRows span{grid-row:2;grid-column:1/-1}}
 #pfPanel{overflow-wrap:anywhere}#pfPanel summary{cursor:pointer;padding:6px 0}#pfStatus,#pfStamp{color:#91dfcc}
 #flProfile:empty{display:none}#flProfile{overflow-wrap:anywhere}#flProfile summary{color:#ffda91;cursor:pointer;padding:12px 0;border-top:1px solid #334359}#flProfile details div{padding:4px 0}#flSource,#flStatus{color:#91dfcc}
+
+#advRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr));gap:14px;align-items:start}
+#advRows section{margin:0;padding:18px;overflow-wrap:anywhere}
+#advRows section:first-child{border-color:#cca766}
+#advRows h2{font-size:20px}
+#advRows p{margin:6px 0}
+#advRows details{margin-top:10px;padding-top:8px}
+#advSearch{max-width:100%}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟角色</span></header>
-<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-character">我的角色</button><button id="go-supplies">六專業採購</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-farm">採集與刷怪</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
+<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-character">我的角色</button><button id="go-adventure">任務與副本</button><button id="go-supplies">六專業採購</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-farm">採集與刷怪</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
 <main id="home">
 <header><h1>今日撿漏</h1><span id="score" role="status"></span></header>
 <div id="feedStatus" class="caption"></div>
@@ -145,6 +153,18 @@ dialog select{max-width:100%}
 <label id="flOnlyLabel" hidden><input id="flOnly" type="checkbox"> 只看角色已學配方</label><label id="positiveLabel"><input type="checkbox" id="positive"> 只看候選</label></div>
 <p id="method"></p><div id="results"></div><button id="nextResults">再看 12 筆</button>
 </main>
+<main id="adventure" hidden>
+<header><h1>任務與副本</h1><button id="advImport">我的角色 · 匯入存檔</button></header>
+<div class="controls">
+<select id="advGoal" aria-label="出發目標">
+<option value="mix">順路一起解</option><option value="instance">只看副本</option><option value="legacy">補傳承</option><option value="gear">獵人套裝</option><option value="quest">清任務</option><option value="solo">單人野外</option><option value="short">只有一小時</option><option value="gold">賺金與備料</option>
+</select>
+<input type="search" id="advSearch" placeholder="搜尋任務、地區或目標" aria-label="搜尋任務、地區或目標">
+<button id="advFarm">查看每小時打金估算</button>
+</div>
+<div id="advInfo" class="caption" aria-live="polite"></div>
+<div id="advRows"></div>
+</main>
 <main id="character" hidden>
 <header><h1>我的角色</h1><button id="flClear" hidden>清除快照</button></header>
 <p>一次選取帳號和角色 SavedVariables 裡的 ForeverLink.lua，可多選同名或改名檔。只在這個瀏覽器解析和保存摘要。每次匯入取代舊快照。</p>
@@ -152,6 +172,7 @@ dialog select{max-width:100%}
 <p id="flStatus" role="status"></p>
 <div id="flTools" hidden>
 <label><input type="checkbox" id="flStock"> 用此角色庫存計算採購與缺料，暫停使用 ProfessionsForever 庫存</label>
+<button id="flAdv">任務與副本</button>
 <button id="flCraft">分析已學配方</button>
 </div>
 <section id="flProfile"></section>
@@ -254,13 +275,14 @@ let saved={},pending={},key='',limit=30,seq=0
 /*TRACK_JS*/
 /*SUPPLIES*/
 /*INVENTORY*/
+/*ADVENTURE*/
 /*FOREVER*/
 /*HUNT_DATA*/
 /*FARM_JS*/
 /*WATCH_JS*/
 $('house').onchange=()=>{limit=30;draw(false)}
 function draw(refresh=true){
- if(refresh){updateAnalysis();showDeals();showVendor();refreshTracker();if(!$("supplies").hidden)renderSupplies();if(!$("farm").hidden)renderFarm();if(!$("cross").hidden)renderCross()}
+ if(refresh){updateAnalysis();showDeals();showVendor();refreshTracker();if(!$("supplies").hidden)renderSupplies();if(!$("adventure").hidden)renderAdventure();if(!$("farm").hidden)renderFarm();if(!$("cross").hidden)renderCross()}
  const neutral=$('house').value==='N',m=neutral?market.neutral:market
  const neutralBook=neutral?quoteBook(m,neutralFiles()):null
  const uploaded=neutral?saved.NDF||saved.NAU:saved.DF||saved.AU
@@ -420,6 +442,7 @@ updateAnalysis();showDeals();showVendor();refreshTracker()
 function openRecipe(){
  if(location.hash==='#rare')return goAnalysis('rare')
  if(location.hash==='#supplies')return switchTab('supplies')
+ if(location.hash==='#adventure')return switchTab('adventure')
  if(location.hash==='#character')return switchTab('character')
  if(location.hash==='#farm')return switchTab('farm')
  if(location.hash==='#upload'){switchTab('upload');return}

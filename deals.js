@@ -110,16 +110,17 @@ function showDeals(){
  $('expand').hidden=list.length<=visible
 }
 function switchTab(id){
- for(const tab of ['home','research','compare','cross','farm','character','supplies','track','upload']){
+ for(const tab of ['home','research','compare','cross','farm','adventure','character','supplies','track','upload']){
    $(tab).hidden=tab!==id
    $('go-'+tab).setAttribute('aria-pressed',String(tab===id))
  }
+ if(id==='adventure')renderAdventure()
  if(id==='farm')renderFarm()
  if(id==='supplies')renderSupplies()
  if(id==='track')renderTracker()
  if(id==='cross')renderCross()
  window.scrollTo(0,0)
 }
-for(const id of ['home','research','compare','cross','farm','character','supplies','track','upload'])$('go-'+id).onclick=()=>{switchTab(id);if(id==='research')renderAnalysis()}
+for(const id of ['home','research','compare','cross','farm','adventure','character','supplies','track','upload'])$('go-'+id).onclick=()=>{switchTab(id);if(id==='research')renderAnalysis()}
 for(const id of ['rank','budget','mode','repeat','belowMedian'])$(id).onchange=()=>{visible=6;showDeals()}
 $('expand').onclick=()=>{visible+=6;showDeals()}
