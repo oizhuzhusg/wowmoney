@@ -90,6 +90,7 @@ async function importInventory(file){
    saveInventory()
  }catch(e){status.textContent='匯入失敗，請確認是帳號的 ProfessionsForever.lua。'+e.message}
  finally{$('pfFile').value='';$('pfFile').disabled=$('pfClear').disabled=false}
+ return status.textContent
 }
 $('pfFile').onchange=()=>importInventory($('pfFile').files[0])
 $('pfSearch').oninput=()=>{$('pfBrowse').open=true;searchInventory()}

@@ -8,9 +8,14 @@
 
 另一終端執行 python3 server.py，僅用於受驗證的私人 HTTP 預覽 3000。資料庫位於 ../tw-normal-alliance.sqlite，名稱和備份在 cache/。重新建立環境後，官方行情可重新抓取，個人存檔需由「匯入掃描」再次選取，伺服器只接收數字行情與日期。私人部署可讀取原有 AU.data 及 DF.data 初始比價快取，這份摘要對所有能訪問這個私人預覽的人可見，與個別瀏覽器的備份分開，不會包含在離線匯出。勿公開此開發伺服器。原始插件檔、備份與金鑰不進 Git。
 
-## Windows 手動匯入
+## Windows 統一匯入
 
-在 `#upload` 將一或兩個 .lua 存檔從檔案總管拖到虛線框，或使用框內的一般選檔按鈕。核對市場後勾選確認並上傳。這條路徑不呼叫自動同步的檔案系統選擇器。若遇到 system files 限制，可將存檔複製到「文件」內的新資料夾，再拖入副本。每次重新掃描及 /reload 後需重新匯入。
+1. 登入要分析的角色，開啟信箱、銀行、各專業、拍賣行，完成掃描後輸入 `/reload`，等重新載入。
+2. 在 `#upload` 下載並執行 [Collect-WowMoney.cmd](Collect-WowMoney.cmd)。只需 Windows 內建 PowerShell。預設搜尋 `%ProgramFiles(x86)%\World of Warcraft\_forever_\WTF\Account`，找不到時貼上實際的 Account 路徑。若有多個帳號，依提示選一個。
+3. 工具只複製帳號的 Auctionator、DungeonsForeverProf、ProfessionsForever、ForeverLink 及該帳號各角色的 ForeverLink 正式 .lua。角色副本以流水號區分，不複製 .bak、GearInsight 或其他插件。每次建立新的 `%USERPROFILE%\WowMoney\日期時間`，不需系統管理員權限。副本含私人資料，使用後可在本機刪除。
+4. 在自動開啟的資料夾內按 Ctrl+A，把檔案一起拖進「統一匯入」。也可直接選擇原始檔。庫存與角色在本機套用，報價需另行核對市場後再送出。舊掃描會按日期查詢官方歷史。若其中一份行情無法判定，該批行情不送出，其他成功載入的本機資料仍保留。每次更新重跑工具並匯入新副本。
+
+詳見 [ForeverLink 資料判讀與限制](FOREVERLINK.md)。
 
 ## Windows 插件同步（選用）
 

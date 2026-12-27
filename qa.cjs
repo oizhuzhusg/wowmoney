@@ -34,13 +34,14 @@ async function test(b,width,offline){
  const flFile=(name,src)=>({name,mimeType:'text/plain',buffer:Buffer.from(src)})
  const flEntry=(obj,who='角色')=>'{owner="'+who+'",t=1700000000,body='+JSON.stringify(JSON.stringify(obj))+'}'
  const account=flFile('ForeverLink (2).lua','ForeverLinkDB={characters={["角色"]=true,alt=true},last={player='+flEntry({class:'HUNTER',level:60,faction:'Alliance'})+
-   ',bags='+flEntry({items:[[2318,101]]})+',bank='+flEntry({items:[[2318,500]]},'alt')+
-   ',mail='+flEntry({mails:[{items:[[2318,9]]},{cod:100,items:[[2318,99]]}]})+
+   ',bags='+flEntry({items:[[2318,101]],slots:[[0,20,7,0,0],[1,10,1,1,2]],ammo:{usesAmmo:true,count:510}})+',bank='+flEntry({items:[[2318,500]]},'alt')+
+   ',mail='+flEntry({mails:[{days:1,items:[[2318,80]]},{items:[[2318,9]]},{cod:100,items:[[2318,99]]}]})+
+   ',pet='+flEntry({lastSeen:{name:'豹',trainingPoints:20,actionBar:[{spell:14920,autocastEnabled:true}]}})+
    ',quests='+flEntry({quests:[
      {id:5526,zone:'月光林地',title:'魔藤碎片',objectives:[{objectiveText:'0/1 封印的淨化之匣'}]},
      {id:5518,zone:'厄運之槌',title:'巨魔裝',objectives:[{type:'item',objectiveText:'1/4 符文布卷',have:1,need:4}]},
      {id:1,title:'回報',zone:'西部荒野',complete:true},{id:2,title:'重來',zone:'西部荒野',failed:true}]})+
-   ',legacyChallenges='+flEntry({items:[{id:62033,criteria:[{id:545,done:false},{id:546,done:true}]}]})+
+   ',legacyChallenges='+flEntry({items:[{id:62026,completed:false,criteria:[{need:300,have:285}]},{id:62033,criteria:[{id:545,done:false},{id:546,done:true}]}]})+
    ',rep='+flEntry({factions:[{id:529,label:'不應顯示'}]},'alt')+
    ',legacy='+flEntry({trees:[{nodes:[{id:110289,rank:1,desc:"額外30%"}]}]})+
    '},auctionResults={{owner="角色",result={status="sold",gross=1000,cut=50,depositReturned=20,net=970}},{owner="alt",result={status="sold"}}}}')
@@ -49,6 +50,22 @@ async function test(b,width,offline){
  await p.setInputFiles('#flFile',[char,account])
  await p.waitForSelector('#flCraft')
  assert.deepEqual(await p.evaluate(()=>[flStock.get(2318).qty,fl.records.length,fl.records[0].amount,fl.recipes[0].name,fl.chef,analysis.craft.find(x=>x.id===13931).n]),[110,1,950,'夜鱗魚湯',30,1.3])
+ assert.match(await p.innerText('#flBrief'),/一般背包剩 13 格.*彈藥 510/)
+ assert.match(await p.innerText('#flBrief'),/低吼自動施放/)
+ assert.match(await p.innerText('#flBrief'),/製皮 285\/300 差 15/)
+ assert.deepEqual(await p.evaluate(()=>{
+   const qs={1:{qty:5,p:100},2:{qty:10,p:200,ref:150}}
+   const make=()=>flMakeOptions([{id:2,min:2,mats:[[1,1],[1,1]]}],new Map([[1,{qty:9}]]),qs)[0]
+   const r=make()
+   qs[1].risk=true
+   return [r.times,r.raw,r.output,r.gain,make().gain]
+ }),[4,190,285,95,null])
+ assert.deepEqual(await p.evaluate(()=>{
+   const b=readBrief(()=>({}),{vendors:{rows:{v:{full:{at:1,cells:'42,5,100;43,,200,0;44,,100,,1;45,,200,,,9'}}}}},{},{})
+   return b.shops.map(v=>[v.id,v.unit])
+ }),[[42,20]])
+ assert.match(await p.innerText('#flBrief'),/可能已退回/)
+ assert.match(await p.innerText('#flBrief'),/實收 9銀50銅/)
  await p.click('#flAdv')
  assert.equal(await p.locator('#advRows h2').first().innerText(),'厄運之槌・東')
  assert.equal(await p.locator('#advRows details').count(),4)
@@ -106,7 +123,8 @@ async function test(b,width,offline){
  assert.equal(await p.evaluate(()=>pfTotals.get(2318).qty),112)
  await p.click('#go-upload')
  await p.setInputFiles('#files',pfFile)
- await p.waitForFunction(()=>!$('supplies').hidden&&pfTotals.get(2318)?.qty===312)
+ await p.waitForFunction(()=>!$('upload').hidden&&pfTotals.get(2318)?.qty===312)
+ await p.click('#pfGo')
  assert.equal(await p.evaluate(()=>amount(pending)),0)
  await p.click('#pfClear')
  assert.equal(await p.evaluate(()=>localStorage.getItem(pfKey)),null)
@@ -571,7 +589,27 @@ async function test(b,width,offline){
  await drop([['Auctionator.lua.bak',au]])
  await wait('勿選')
  assert(await p.isDisabled('#send'))
- await drop([['Auctionator.lua',au],['DungeonsForeverProf.lua',df]])
+ const downloading=p.waitForEvent('download')
+ await p.click('#downloadCollector')
+ const dl=await downloading
+ assert.equal(dl.suggestedFilename(),'Collect-WowMoney.cmd')
+ const fs=require('fs')
+ assert.equal(fs.readFileSync(await dl.path(),'utf8'),fs.readFileSync('Collect-WowMoney.cmd','utf8').replace(/\r?\n/g,'\r\n'))
+ await drop([['ForeverLink-1.lua',char.buffer.toString()],['Auctionator.lua',au]])
+ await wait('Auctionator')
+ assert.match(await p.innerText('#batchStatus'),/匯入失敗/)
+ assert.equal(await p.evaluate(()=>fl),null)
+ await drop([['ForeverLink-1.lua',char.buffer.toString()],['Auctionator.lua',au],['ProfessionsForever.lua',pfData],
+  ['ForeverLink.lua',account.buffer.toString()],['DungeonsForeverProf.lua',df]])
+ await wait('Auctionator')
+ assert.match(await p.innerText('#batchStatus'),/已載入 2 份/)
+ assert.match(await p.innerText('#batchStatus'),/已套用帳號庫存/)
+ assert.deepEqual(await p.evaluate(()=>[fl.files,pfTotals.get(2318).qty,Object.keys(pending).sort()]),[1,312,['AU','DF']])
+ await p.click('#flGo')
+ await p.click('#flClear')
+ await p.click('#go-supplies')
+ await p.click('#pfClear')
+ await p.click('#go-upload')
  await wait('Auctionator')
  assert.match(await p.innerText('#status'),/副本手冊/)
  assert(await p.isVisible('#verify'))

@@ -21,15 +21,15 @@ function readForever(dbs){
    chars.set(key,c)
  }
  const bags=read('bags'),bank=read('bank'),mail=read('mail'),items=[]
- function collect(rows,place,names){
+ function collect(rows,place,names,expires){
    for(const [id,n] of rows||[]){
      ensure(Number.isSafeInteger(id)&&id>0&&Number.isSafeInteger(n)&&n>0,'庫存格式不符。')
-     items.push([id,n,place,names?.[id]])
+     items.push([id,n,place,names?.[id],expires])
    }
  }
  collect(bags.items,'背包',bags.itemNames)
  collect(bank.items,'銀行',bank.itemNames)
- for(const m of mail.mails||[])if(!m.cod)collect(m.items,'信箱')
+ for(const m of mail.mails||[])if(!m.cod)collect(m.items,'信箱',null,Number.isFinite(m.days)?last.mail.t*1000+m.days*86400000:null)
  const perks=(read('legacy').trees||[]).flatMap(tree=>(tree.nodes||[]).filter(n=>n.rank>0)
    .map(n=>({id:n.id,name:n.name,rank:n.rank,desc:n.desc})))
  // The character tooltip can differ from the rank curve. Do not invent a percentage.
@@ -37,8 +37,15 @@ function readForever(dbs){
  const recipes=[]
  for(const group of Object.values(chars.get(owner)?.recipes||{})){
    for(const r of Object.values(group.recipes||{})){
-     if(r.item>0)recipes.push({id:r.item,spell:r.id,name:flText(r.name),group:flText(group.profession)})
+     if(r.item>0)recipes.push({id:r.item,spell:r.id,name:flText(r.name),group:flText(group.profession),min:r.min,
+       mats:Object.values(r.mats||{}).map(m=>[m[1],m[2]])})
    }
+ }
+ // Account snapshots include the last profession window, even without a character file.
+ const page=read('recipes')
+ for(const r of page.recipes||[]){
+   if(r.item>0&&r.id&&!recipes.some(x=>x.spell===r.id))
+    recipes.push({id:r.item,spell:r.id,name:r.name,group:page.profession,min:r.min,mats:r.mats})
  }
  const records=Object.values(db.auctionResults||{}).filter(x=>x.owner===owner).map(({result:r})=>({
    id:r.item,name:flText(r.name),qty:r.quantity,status:r.status,at:r.deliveredAt||r.at,
@@ -46,7 +53,7 @@ function readForever(dbs){
      r.status==='expired'?r.depositLost:r.status==='bought'?r.pricePaid:null
  }))
  const gear=(read('equip').items||[]).map(([slot,id,v])=>({slot,id,name:v?.displayName||v?.name,level:v?.itemLevel,stats:v?.stats}))
- return {adventure:readAdventure(read,last),name:flText(owner),level:player.level,job:player.class,stamp:last.player.t,money:bags.money??player.money,
+ return {brief:readBrief(read,chars.get(owner),bags,mail),adventure:readAdventure(read,last),name:flText(owner),level:player.level,job:player.class,stamp:last.player.t,money:bags.money??player.money,
    pet:read('pet').lastSeen?.name,skills:read('skills').skills||[],gear,perks,recipes,items,records,
    listings:read('auctions').houses?.faction?.items||[],currencies:read('meta').currencies||[],
    chef:rate>0&&rate<=100?rate:0,matched:chars.has(owner),files:chars.size,
@@ -72,7 +79,8 @@ function displayForever(){
    if(!flOutputs.has(r.id))flOutputs.set(r.id,new Set())
    flOutputs.get(r.id).add(r.spell)
  }
- for(const [id,n,place,name] of fl.items){
+ for(const [id,n,place,name,expires] of fl.items){
+   if(expires&&expires<=Date.now())continue
    const row=flStock.get(id)||{qty:0,places:{},name}
    row.qty+=n
    row.places[place]=(row.places[place]||0)+n
@@ -100,9 +108,9 @@ function displayForever(){
  const known=block('已學紀錄 · '+fl.recipes.length+' 筆')
  if(!fl.recipes.length)el(box,'p',fl.matched?'角色檔尚無配方，請開啟專業視窗後再存檔。':'請同時選取對應角色檔來讀取配方。','age')
  const priced=new Set(Object.values(market.recipes).map(r=>r[1]))
- for(const r of fl.recipes)el(known,'div',r.group+' · '+r.name+(priced.has(r.id)?'':'（未收錄成本）'))
+ for(const r of fl.recipes)el(known,'div',r.group+' · '+r.name+(priced.has(r.id)?'':'（無公共成本表）'))
  const stock=block('背包、銀行、信箱 · '+flStock.size+' 種物品')
- el(stock,'small',['背包','銀行','信箱'].map((s,i)=>s+' '+(fl.times[i]?tw(fl.times[i]*1000):'未記錄')).join(' ／ ')+' · 不含貨到付款')
+ el(stock,'small',['背包','銀行','信箱'].map((s,i)=>s+' '+(fl.times[i]?tw(fl.times[i]*1000):'未記錄')).join(' ／ ')+' · 不含貨到付款與估計已到期信件')
  for(const [id,r] of flStock)el(stock,'p',(r.name||market.names[id]?.[0]||'#'+id)+' × '+r.qty+'　'+r.locations.join('、'))
  const listings=block('陣營拍賣掛單 · '+fl.listings.length+' 筆')
  if(fl.times[3])el(listings,'small','最後查看 '+tw(fl.times[3]*1000))
@@ -123,13 +131,13 @@ function applyForever(next,message){
    if(fl)localStorage.setItem(flKey,JSON.stringify(fl))
    else localStorage.removeItem(flKey)
  }catch{$('flStatus').textContent+=' 瀏覽器儲存失敗，本次變更只在本頁生效。'}
- updateAnalysis();renderSupplies()
+ updateAnalysis();renderSupplies();renderBrief()
 }
 async function importForever(files){
  if(!files.length||$('flFile').disabled)return
  $('flFile').disabled=$('flClear').disabled=true
  try{
-   ensure(files.length<=25&&files.reduce((sum,f)=>sum+f.size,0)<=48*1024*1024,'請一次選最多 25 份、合計不超過 48 MB。')
+   ensure(files.length<=101&&files.reduce((sum,f)=>sum+f.size,0)<=48*1024*1024,'請一次選最多 101 份、合計不超過 48 MB。')
    const dbs=[]
    for(const file of files){
      const b=new Uint8Array(await file.arrayBuffer())
@@ -141,6 +149,7 @@ async function importForever(files){
    applyForever(next,'已載入 '+files.length+' 份存檔。請確認角色屬於台服 PvE 聯盟，再勾選庫存。')
  }catch(e){$('flStatus').textContent='匯入失敗，請核對存檔。'+e.message}
  finally{$('flFile').value='';$('flFile').disabled=$('flClear').disabled=false}
+ return $('flStatus').textContent
 }
 $('flFile').onchange=()=>importForever([...$('flFile').files])
 $('flGo').onclick=()=>switchTab('character')

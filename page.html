@@ -108,7 +108,7 @@ dialog select{max-width:100%}
 #advSearch{max-width:100%}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟角色</span></header>
-<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-character">我的角色</button><button id="go-adventure">任務與副本</button><button id="go-supplies">六專業採購</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-farm">採集與刷怪</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
+<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-character">我的角色</button><button id="go-adventure">任務與副本</button><button id="go-supplies">六專業採購</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-farm">採集與刷怪</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">統一匯入</button></nav>
 <main id="home">
 <header><h1>今日撿漏</h1><span id="score" role="status"></span></header>
 <div id="feedStatus" class="caption"></div>
@@ -175,6 +175,7 @@ dialog select{max-width:100%}
 <button id="flAdv">任務與副本</button>
 <button id="flCraft">分析已學配方</button>
 </div>
+<section id="flBrief" hidden></section>
 <section id="flProfile"></section>
 </main>
 <main id="supplies" hidden>
@@ -215,23 +216,24 @@ dialog select{max-width:100%}
 </main>
 /*FARM_HTML*/
 /*TRACK_HTML*/
-<section id="upload" hidden><small>01　遊戲掃描</small><h1>匯入拍賣行行情</h1>
-<p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
-<p><button id="flGo">匯入 ForeverLink</button> 帳號與角色存檔請一起選取。</p>
-<p><button id="pfGo">匯入角色庫存</button> ProfessionsForever.lua 可單獨拖到下方，直接在本機套用。</p>
+<section id="upload" hidden><small>台服 PvE 聯盟</small><h1>統一匯入插件存檔</h1>
+<p>遊戲內輸入 /reload，等畫面重新載入後再收集。可一次選取全部，也可以只更新部分插件。</p>
+<button id="downloadCollector">下載 Windows 存檔收集工具 (.cmd)</button>
+<p class="caption">雙擊執行，從預設安裝位置尋找帳號。多帳號請輸入編號，自訂安裝請貼上 _forever_\WTF\Account 路徑。工具只複製最新 .lua，不移動原檔、不連網。每次開啟新的 %USERPROFILE%\WowMoney 日期資料夾，請在裡面 Ctrl+A 後拖入下方。</p>
 <div id="dropScan">
 <strong>從檔案總管拖曳 .lua 存檔到這裡</strong>
-<p>或用下方按鈕選檔。只讀取這一次，無需授權資料夾。每次重新掃描後請再次匯入。</p>
+<p>ForeverLink 帳號及角色檔、ProfessionsForever 庫存會在本機套用。Auctionator 和 DungeonsForeverProf 行情需核對市場後才上傳。</p>
 <input id="files" type="file" accept=".lua" multiple aria-label="選取存檔">
 </div>
-<p>若出現「system files」，請將存檔複製到「文件」內的新資料夾，再把副本拖到這裡。</p>
+<p id="batchStatus" role="status" style="overflow-wrap:anywhere"></p>
+<div class="controls"><button id="flGo">查看角色與提醒</button><button id="pfGo">查看分身庫存</button></div>
 <label id="verify" hidden><input id="confirm" type="checkbox"> 確認下方每個檔案的市場判定正確</label>
 <p id="status" role="status">讀取中…</p>
 <button id="send" disabled>上傳並重算</button> <button id="erase" hidden>刪除雲端備份</button>
 <p id="privacy">舊存檔比對會先按掃描日期查詢近 30 天官方行情。確認後只傳物品編號、價格、數量與時間（含近 30 日低價）。上傳會取代同一市場、同一插件的備份。刪除瀏覽器備份後，網站仍顯示初始比價資料。請用同一瀏覽器開啟，清除網站資料會失去存取權。</p>
 <details id="watchBox">
 <summary>進階選用 · Windows 自動同步 · Chrome / Edge</summary>
-<p>直接選取一或兩個插件存檔，或選帳號層級的 SavedVariables 或 WoWDataCopy 資料夾。網站只讀取上面兩個檔名，在瀏覽器解析，確認後自動上傳報價。遊戲掃描後輸入 /reload。分頁開啟時約每 15 秒檢查，背景可能延遲。重新整理或關閉會停止，不會自動在遊戲內掃描。</p>
+<p>直接選取一或兩個插件存檔，或選帳號層級的 SavedVariables 或 WoWDataCopy 資料夾。自動同步僅讀取 Auctionator.lua 和 DungeonsForeverProf.lua，在瀏覽器解析，確認後自動上傳報價。遊戲掃描後輸入 /reload。分頁開啟時約每 15 秒檢查，背景可能延遲。重新整理或關閉會停止，不會自動在遊戲內掃描。</p>
 <div class="controls" id="watchActions">
 <button id="watchFiles" disabled>選擇檔案同步</button>
 <button id="watchPick" disabled>選擇資料夾</button><button id="watchStart" hidden>確認市場並啟動同步</button>
@@ -276,13 +278,14 @@ let saved={},pending={},key='',limit=30,seq=0
 /*SUPPLIES*/
 /*INVENTORY*/
 /*ADVENTURE*/
+/*BRIEF*/
 /*FOREVER*/
 /*HUNT_DATA*/
 /*FARM_JS*/
 /*WATCH_JS*/
 $('house').onchange=()=>{limit=30;draw(false)}
 function draw(refresh=true){
- if(refresh){updateAnalysis();showDeals();showVendor();refreshTracker();if(!$("supplies").hidden)renderSupplies();if(!$("adventure").hidden)renderAdventure();if(!$("farm").hidden)renderFarm();if(!$("cross").hidden)renderCross()}
+ if(refresh){updateAnalysis();showDeals();showVendor();refreshTracker();if(!$("supplies").hidden)renderSupplies();if(!$("character").hidden)renderBrief();if(!$("adventure").hidden)renderAdventure();if(!$("farm").hidden)renderFarm();if(!$("cross").hidden)renderCross()}
  const neutral=$('house').value==='N',m=neutral?market.neutral:market
  const neutralBook=neutral?quoteBook(m,neutralFiles()):null
  const uploaded=neutral?saved.NDF||saved.NAU:saved.DF||saved.AU
@@ -375,39 +378,8 @@ dropScan.ondrop=e=>{
  $('files').value=''
  readScans([...e.dataTransfer.files])
 }
-async function readScans(files){
- const notes=[]
- const run=++seq,obj={}
- pending={};$('verify').hidden=true;$('confirm').checked=false;ready()
- try{
-   if(files.length&&files.every(f=>/^ForeverLink.*\.lua(?:\.bak)?$/i.test(f.name))){
-     $('files').value=''
-     switchTab('character')
-     return importForever(files)
-   }
-   if(files.length===1&&/^ProfessionsForever\.lua(?:\.bak)?$/i.test(files[0].name)){
-     $('files').value=''
-     $('status').textContent='庫存由六專業採購頁管理。'
-     switchTab('supplies')
-     return importInventory(files[0])
-   }
-   ensure(files.length&&files.length<=2&&files.every(f=>f.size<=48*1024*1024),'每次選一至兩個檔案，每個上限 48 MB')
-   ensure(files.every(f=>/\.lua$/i.test(f.name)),'請拖入 .lua 存檔，勿選資料夾或 .bak 備份。')
-   $('status').textContent='正在解析…'
-   for(const f of files){
-     const result=await f.arrayBuffer().catch(()=>{throw Error('無法讀取存檔。請將檔案複製到「文件」內的新資料夾，再拖入副本。')})
-     if(run!==seq)return
-     const [name,data,note]=await parseScan(lua(new Uint8Array(result)),market)
-     if(run!==seq)return
-     notes.push(note+' · '+amount(data)+' 種')
-     ensure(!obj[name],'同一市場的同一插件請只選一份檔案')
-     obj[name]=data
-   }
-   pending=obj;$('verify').hidden=false
-   $('status').textContent=notes.join(' ｜ ')
-   ready()
- }catch(e){if(run===seq)$('status').textContent=e.message}
-}
+const collectorSource=/*COLLECTOR*/
+/*BATCH*/
 async function sync(method){
  $('watchFiles').disabled=$('watchPick').disabled=true
  $('send').disabled=$('files').disabled=$('erase').disabled=$('confirm').disabled=true

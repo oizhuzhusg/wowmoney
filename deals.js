@@ -114,6 +114,7 @@ function switchTab(id){
    $(tab).hidden=tab!==id
    $('go-'+tab).setAttribute('aria-pressed',String(tab===id))
  }
+ if(id==='character')renderBrief()
  if(id==='adventure')renderAdventure()
  if(id==='farm')renderFarm()
  if(id==='supplies')renderSupplies()
