@@ -67,7 +67,7 @@ function supplyPlan(groups,quotes,craft,history={},inventory=new Map()){
 
 function renderSupplies(){
  const make=$('supplyMake').checked,buttons=$('supplyGroups'),list=$('supplyRows')
- const plan=groups=>supplyPlan(groups,book,make,market.daily,pfTotals)
+ const plan=groups=>supplyPlan(groups,book,make,market.daily,currentStock())
  const total=plan(supplySelection)
  $('supplyStamp').textContent='台服 PvE 聯盟 · '+feedStatus(market,offline,Date.now())
  buttons.replaceChildren()
@@ -108,7 +108,7 @@ function renderSupplies(){
    trackNode(s,'span',sources.join(' · '),row.left?'age':'')
    trackNode(s,'b',row.lines.length||row.owned===row.qty?coins(row.cost):'—')
    trackNode(d,'p',row.from.map(([k,n])=>(typeof k==='number'?titleOf(k):k)+' × '+n).join(' · '))
-   if(row.owned)for(const line of pfTotals.get(row.id).locations)trackNode(d,'div',line)
+   if(row.owned)for(const line of currentStock().get(row.id).locations)trackNode(d,'div',line)
    for(const l of row.lines)trackNode(d,'div',l.source+'　'+coins(l.p)+' × '+l.n+' ＝ '+coins(l.p*l.n))
    if(row.make)trackNode(d,'p','自製 '+row.make+' 份，原料已併入清單 · '+row.inputs.map(([id,n])=>titleOf(id)+' × '+n).join('、'))
    if(row.left)trackNode(d,'p',row.ref?'缺口按'+row.basis+'估算 · '+coins(row.ref)+' × '+row.left+' ＝ '+coins(row.ref*row.left):'無掛單或歷史報價，未計入預算','age')

@@ -127,7 +127,7 @@ function craftLimit(recipe,quotes,daily,gold){
  return limit
 }
 
-function evaluate(m,book,batch){
+function evaluate(m,book,batch,chef=0){
  const craft=[],green=[],salvage=[],task=[],risk=[],uses={}
  const register=(id,kind)=>{const x=uses[id]??={craft:0,task:0};x[kind]++}
  for(const [key,[group,id,name,amount,items]] of Object.entries(m.recipes)){
@@ -139,10 +139,13 @@ function evaluate(m,book,batch){
    const cost=parts.some(x=>x.cost==null)?null:parts.reduce((a,x)=>a+x.cost,0)
    const unit=row?Math.min(row.p,row.ref??Infinity,row.sales.average??Infinity):null
    const thin=!!row&&row.qty<=1&&!row.ref
-   const value=row?Math.floor(unit*amount*batch*.95):null
+   const guide=recipeGuide(m,key,id)
+   const bonus=chef&&group==='烹飪'&&flKnown(id,guide)?chef:0
+   const expected=amount+bonus/100
+   const value=row?Math.floor(unit*expected*batch*.95):null
    const profit=cost!=null&&value!=null?value-cost:null
    const suspect=!!row?.risk||parts.some(x=>book[x.id]?.risk)
-   craft.push({guide:recipeGuide(m,key,id),key,group,id,name,amount,parts,cost,value,profit,n:amount*batch,suspect,unit,thin,good:profit>0&&!suspect&&!thin})
+   craft.push({guide,key,group,id,name,amount:expected,bonus,parts,cost,value,profit,n:+(expected*batch).toFixed(2),suspect,unit,thin,good:profit>0&&!suspect&&!thin})
  }
  const craftByItem=new Map()
  for(const recipe of craft){
@@ -225,7 +228,7 @@ function goAnalysis(kind,positive=false,query=''){
 }
 function updateAnalysis(){
  book=quoteBook(market,saved)
- analysis=evaluate(market,book,Math.floor(Math.max(1,Math.min(999,+$('batch').value||1))))
+ analysis=evaluate(market,book,Math.floor(Math.max(1,Math.min(999,+$('batch').value||1))),fl?.chef||0)
  const previous=$('profession').value
  $('profession').replaceChildren(new Option('所有專業',''))
  for(const group of new Set(analysis.craft.map(x=>x.group)))$('profession').add(new Option(group,group))
@@ -258,6 +261,7 @@ function renderAnalysis(){
  $('cyclesLabel').hidden=kind!=='essence'
  $('category').value=kind
  $('skillLabel').hidden=$('routeType').hidden=$('batchLabel').hidden=$('profession').hidden=!making
+ $('flOnlyLabel').hidden=!making||!fl?.recipes.length
  $('positiveLabel').hidden=kind==='risk'
  $('craftGoldLabel').hidden=kind!=='craft'
  $('method').textContent=tips[kind]
@@ -270,6 +274,7 @@ function renderAnalysis(){
      if(!x.good||Math.floor(x.value*9/10)<x.cost)return false
    }else if(comparing&&$('deFilter').value&&!x[$('deFilter').value])return false
    if(kind!=='risk'&&$('positive').checked&&!x.good)return false
+   if(making&&$('flOnly').checked&&!flKnown(x.id,x.guide))return false
    if(making&&group&&x.group!==group)return false
    if(making){
      const skill=+$('skill').value
@@ -305,6 +310,7 @@ function renderAnalysis(){
      continue
    }
    add(node,'h2',title)
+   if(making&&flKnown(x.id,x.guide))add(node,'small','角色已學'+(x.bonus?' · 大廚師 '+x.bonus+'% 額外一份，產出為期望值':''),'demand')
    if(making)renderGuide(node,x,add)
    if(kind==='task'){
      add(node,'p',x.quest+' · 需要 '+x.n+' 件')
@@ -361,8 +367,8 @@ function renderAnalysis(){
        add(detail,'small','估售單價 '+cash(part.price))
      }else{
        pair(detail,name+' × '+part.n,part.cost==null?'缺價或不足':cash(part.cost))
-       if(making&&pfSnapshot){
-         const stock=pfTotals.get(+part.id),qty=stock?.qty||0
+       if(making&&(pfSnapshot||fl?.useStock)){
+         const stock=currentStock().get(+part.id),qty=stock?.qty||0
          add(detail,'small','庫存 '+qty+' · 還需 '+Math.max(0,part.n-qty)+'　'+(stock?.locations.join('、')||''))
        }
      }

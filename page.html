@@ -97,9 +97,10 @@ dialog select{max-width:100%}
 #supplyRows span.age,#supplyGap{color:#ffce87}
 @media(max-width:650px){#supplyRows summary{grid-template-columns:1fr auto;gap:4px}#supplyRows span{grid-row:2;grid-column:1/-1}}
 #pfPanel{overflow-wrap:anywhere}#pfPanel summary{cursor:pointer;padding:6px 0}#pfStatus,#pfStamp{color:#91dfcc}
+#flProfile:empty{display:none}#flProfile{overflow-wrap:anywhere}#flProfile summary{color:#ffda91;cursor:pointer;padding:12px 0;border-top:1px solid #334359}#flProfile details div{padding:4px 0}#flSource,#flStatus{color:#91dfcc}
 </style>
 <header><strong>WoW<b>Money</b></strong><span>台灣　/　永恆 PvE　/　聯盟角色</span></header>
-<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-supplies">六專業採購</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-farm">採集與刷怪</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
+<nav><button id="go-home" aria-pressed="true">今日撿漏</button><button id="go-research">賺金分析</button><button id="go-character">我的角色</button><button id="go-supplies">六專業採購</button><button id="go-cross">跨市場套利</button><button id="go-compare">行情比價</button><button id="go-farm">採集與刷怪</button><button id="go-track">價格追蹤與記帳</button><button id="go-upload">匯入掃描</button></nav>
 <main id="home">
 <header><h1>今日撿漏</h1><span id="score" role="status"></span></header>
 <div id="feedStatus" class="caption"></div>
@@ -141,12 +142,23 @@ dialog select{max-width:100%}
 <select id="quality" aria-label="裝備品質" hidden><option value="">藍裝及紫裝</option><option value="RARE">藍裝</option><option value="EPIC">紫裝</option></select>
 <select id="deFilter" aria-label="比較分解收益" hidden><option value="">全部試算</option><option value="buffer">產物跌價 10% 仍不虧的候選</option><option value="disagreement">兩套模型盈虧不同</option><option value="needsConversion">保守估算須轉換才賺</option></select>
 <button id="trials" hidden>實測紀錄</button>
-<label id="positiveLabel"><input type="checkbox" id="positive"> 只看候選</label></div>
+<label id="flOnlyLabel" hidden><input id="flOnly" type="checkbox"> 只看角色已學配方</label><label id="positiveLabel"><input type="checkbox" id="positive"> 只看候選</label></div>
 <p id="method"></p><div id="results"></div><button id="nextResults">再看 12 筆</button>
+</main>
+<main id="character" hidden>
+<header><h1>我的角色</h1><button id="flClear" hidden>清除快照</button></header>
+<p>一次選取帳號和角色 SavedVariables 裡的 ForeverLink.lua，可多選同名或改名檔。只在這個瀏覽器解析和保存摘要。每次匯入取代舊快照。</p>
+<input id="flFile" type="file" multiple accept=".lua,.bak" aria-label="選取 ForeverLink 存檔">
+<p id="flStatus" role="status"></p>
+<div id="flTools" hidden>
+<label><input type="checkbox" id="flStock"> 用此角色庫存計算採購與缺料，暫停使用 ProfessionsForever 庫存</label>
+<button id="flCraft">分析已學配方</button>
+</div>
+<section id="flProfile"></section>
 </main>
 <main id="supplies" hidden>
 <header><h2>六專業採購 · 技能 150</h2><button id="supplyAll">清空</button></header>
-<p id="supplyStamp"></p>
+<p id="supplyStamp"></p><strong id="flSource"></strong>
 <section id="pfPanel">
 <h2>角色庫存 · ProfessionsForever</h2>
 <p>各角色開過銀行和信箱後輸入 /reload，從 WTF › Account › 帳號 › SavedVariables 選取 ProfessionsForever.lua。只保存在此瀏覽器，重新匯入會取代上次快照。</p>
@@ -184,6 +196,7 @@ dialog select{max-width:100%}
 /*TRACK_HTML*/
 <section id="upload" hidden><small>01　遊戲掃描</small><h1>匯入拍賣行行情</h1>
 <p>掃描完成後輸入 /reload，在 WTF › Account › 帳號 › SavedVariables 選擇 Auctionator.lua 或 DungeonsForeverProf.lua，可同時選兩個。</p>
+<p><button id="flGo">匯入 ForeverLink</button> 帳號與角色存檔請一起選取。</p>
 <p><button id="pfGo">匯入角色庫存</button> ProfessionsForever.lua 可單獨拖到下方，直接在本機套用。</p>
 <div id="dropScan">
 <strong>從檔案總管拖曳 .lua 存檔到這裡</strong>
@@ -241,6 +254,7 @@ let saved={},pending={},key='',limit=30,seq=0
 /*TRACK_JS*/
 /*SUPPLIES*/
 /*INVENTORY*/
+/*FOREVER*/
 /*HUNT_DATA*/
 /*FARM_JS*/
 /*WATCH_JS*/
@@ -344,6 +358,11 @@ async function readScans(files){
  const run=++seq,obj={}
  pending={};$('verify').hidden=true;$('confirm').checked=false;ready()
  try{
+   if(files.length&&files.every(f=>/^ForeverLink.*\.lua(?:\.bak)?$/i.test(f.name))){
+     $('files').value=''
+     switchTab('character')
+     return importForever(files)
+   }
    if(files.length===1&&/^ProfessionsForever\.lua(?:\.bak)?$/i.test(files[0].name)){
      $('files').value=''
      $('status').textContent='庫存由六專業採購頁管理。'
@@ -401,6 +420,7 @@ updateAnalysis();showDeals();showVendor();refreshTracker()
 function openRecipe(){
  if(location.hash==='#rare')return goAnalysis('rare')
  if(location.hash==='#supplies')return switchTab('supplies')
+ if(location.hash==='#character')return switchTab('character')
  if(location.hash==='#farm')return switchTab('farm')
  if(location.hash==='#upload'){switchTab('upload');return}
  if(location.hash==='#track')return switchTab('track')

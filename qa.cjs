@@ -30,6 +30,31 @@ async function test(b,width,offline){
    const row=id=>plan.rows.find(r=>r.id===id)
    return [row(2318).cost,row(2318).left,row(3371).cost,row(2996).make,row(2589).qty,row(783).qty]
  }),[21000,12,840,508,1110,108])
+ // Deliberately mix owners and input order. Only the active character may affect the plan.
+ const flFile=(name,src)=>({name,mimeType:'text/plain',buffer:Buffer.from(src)})
+ const flEntry=(obj,who='角色')=>'{owner="'+who+'",t=1700000000,body='+JSON.stringify(JSON.stringify(obj))+'}'
+ const account=flFile('ForeverLink (2).lua','ForeverLinkDB={characters={["角色"]=true,alt=true},last={player='+flEntry({class:'HUNTER',level:60,faction:'Alliance'})+
+   ',bags='+flEntry({items:[[2318,101]]})+',bank='+flEntry({items:[[2318,500]]},'alt')+
+   ',mail='+flEntry({mails:[{items:[[2318,9]]},{cod:100,items:[[2318,99]]}]})+
+   ',legacy='+flEntry({trees:[{nodes:[{id:110289,rank:1,desc:"額外30%"}]}]})+
+   '},auctionResults={{owner="角色",result={status="sold",gross=1000,cut=50,depositReturned=20,net=970}},{owner="alt",result={status="sold"}}}}')
+ const char=flFile('ForeverLink.lua','ForeverLinkCharDB={lootLedger={owner="角色"},recipes={{profession="烹飪",recipes={{item=13931,id=18243,name="夜鱗魚湯"}}}}}')
+ await p.click('#go-character')
+ await p.setInputFiles('#flFile',[char,account])
+ await p.waitForSelector('#flCraft')
+ assert.deepEqual(await p.evaluate(()=>[flStock.get(2318).qty,fl.records.length,fl.records[0].amount,fl.recipes[0].name,fl.chef,analysis.craft.find(x=>x.id===13931).n]),[110,1,950,'夜鱗魚湯',30,1.3])
+ await p.check('#flStock')
+ await p.click('#flCraft')
+ assert.match(await p.innerText('#stats'),/^1 筆/)
+ await p.click('#go-supplies')
+ assert.match(await p.innerText('#supplyRows'),/庫存抵扣 110 · 還需 1102/)
+ await p.click('#go-character')
+ await p.setInputFiles('#flFile',[char])
+ await p.waitForFunction(()=>$('flStatus').textContent.includes('匯入失敗'))
+ assert.equal(await p.evaluate(()=>currentStock().get(2318).qty),110)
+ await p.click('#flClear')
+ assert.equal(await p.evaluate(()=>localStorage.getItem(flKey)),null)
+ await p.click('#go-supplies')
  const pfData='ProfessionsForeverDB={characters={["小獵-PvE"]={name="小獵",realm="PvE",faction="Alliance",bags={[2318]=40,[2996]=500},bank={[2318]=60},mail={[2318]=12}},["小號-PvE"]={name="小號",realm="PvE",faction="Alliance",bank={[2318]=200,[2589]=100}},["部落-PvE"]={realm="PvE",faction="Horde",bags={[2318]=600}},["其他-PvP"]={realm="PvP",faction="Alliance",bags={[2318]=800}}}}'
  const pfFile={name:'ProfessionsForever.lua',mimeType:'text/plain',buffer:Buffer.from(pfData)}
  const beforePF=await p.innerText('#supplySum')
